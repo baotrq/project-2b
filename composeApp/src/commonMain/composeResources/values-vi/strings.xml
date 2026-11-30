@@ -1272,4 +1272,11 @@
     <string name="playlists_on_youtube">Trên YouTube Music</string>
     <string name="playlists_on_spotify">Trên Spotify</string>
     <string name="playlists_empty">Chưa có danh sách phát. Chạm + để tạo hoặc nhập.</string>
+    <string name="liked_in_favorites">Trong Yêu thích</string>
+    <string name="liked_synced_note">Tự đồng bộ vào Yêu thích, không tạo danh sách riêng</string>
+    <string name="liked_added_youtube">Đã thêm %1$s bài bạn thích trên YouTube vào Yêu thích</string>
+    <string name="liked_added_spotify">Đã thêm %1$s bài bạn thích trên Spotify vào Yêu thích</string>
+    <string name="spotify_liked_songs">Bài hát đã thích</string>
+    <string name="liked_also_favorites">Cũng được thêm vào Yêu thích</string>
+    <string name="liked_also_added_favorites">Cũng đã thêm vào Yêu thích; bài bạn thích mới trên Spotify sẽ tự được thêm</string>
 </resources>

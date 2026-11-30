@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.viewModel
 
+import org.koin.core.component.inject
+import com.maxrave.domain.repository.PlaylistImportRepository
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.common.LibraryChipType
@@ -55,6 +57,8 @@ import kotlinx.datetime.atTime
 import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
+import simpmusic.composeapp.generated.resources.liked_added_spotify
+import simpmusic.composeapp.generated.resources.liked_added_youtube
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.added_local_playlist
 import simpmusic.composeapp.generated.resources.wrapped_recap_month
@@ -139,7 +143,7 @@ class LibraryViewModel(
      */
     val playlistsPreview: StateFlow<LibraryCollectionPreview?> =
         localPlaylistRepository
-            .getAllLocalPlaylists()
+            .observeAllLocalPlaylists()
             .map { playlists ->
                 val newest = playlists.sortedByDescending { it.inLibrary }
                 // The same three the other cards fan out.
@@ -286,6 +290,25 @@ class LibraryViewModel(
             podcastRepository.getFavoritePodcasts().collectLatest { podcasts ->
                 val sortedList = podcasts.sortedByDescending { it.favoriteTime }
                 _favoritePodcasts.value = LocalResource.Success(sortedList)
+            }
+        }
+    }
+
+    private val playlistImportRepository: PlaylistImportRepository by inject()
+
+    /**
+     * Liked songs on YouTube and Spotify → Favorites; each is skipped when it ran in the last 15
+     * minutes or that service is signed out. Says so when songs were added.
+     */
+    fun syncLikedSongs() {
+        viewModelScope.launch {
+            playlistImportRepository.syncYouTubeLiked().onSuccess { added ->
+                if (added > 0) makeToast(org.jetbrains.compose.resources.getString(Res.string.liked_added_youtube, added.toString()))
+            }
+        }
+        viewModelScope.launch {
+            playlistImportRepository.syncSpotifyLiked().onSuccess { added ->
+                if (added > 0) makeToast(org.jetbrains.compose.resources.getString(Res.string.liked_added_spotify, added.toString()))
             }
         }
     }

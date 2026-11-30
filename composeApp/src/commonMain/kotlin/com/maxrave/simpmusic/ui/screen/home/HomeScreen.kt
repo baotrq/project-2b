@@ -888,8 +888,12 @@ fun HomeScreen(
                                     // Fork: the user's own playlists sit 4th, after the first three
                                     // shelves (or last, on a Home shorter than that).
                                     if (index == minOf(YOUR_PLAYLISTS_AFTER, orderedHome.lastIndex)) {
-                                        Spacer(modifier = Modifier.height(16.dp))
-                                        YourPlaylistsShelf(homeViewModel = viewModel, navController = navController)
+                                        // The gap above comes with the shelf, so an empty one leaves none.
+                                        val hasPlaylists by viewModel.localPlaylists.collectAsStateWithLifecycle()
+                                        if (!hasPlaylists.isNullOrEmpty()) {
+                                            Spacer(modifier = Modifier.height(16.dp))
+                                            YourPlaylistsShelf(homeViewModel = viewModel, navController = navController)
+                                        }
                                     }
                                 }
                             }

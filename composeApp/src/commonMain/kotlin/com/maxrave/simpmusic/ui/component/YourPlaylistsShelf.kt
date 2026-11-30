@@ -48,7 +48,7 @@ private val COVER = 160.dp
 /**
  * Home's "Your playlists" shelf: the local playlists as big covers, the same cards New releases
  * uses, ending in a "+" tile that makes a new one or imports one. More opens the Playlists page.
- * Shown even with no playlists, so the "+" is there to start with.
+ * Hidden while there are no playlists.
  */
 @Composable
 fun YourPlaylistsShelf(
@@ -59,6 +59,10 @@ fun YourPlaylistsShelf(
     val playlists by homeViewModel.localPlaylists.collectAsStateWithLifecycle()
     var showCreate by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
+
+    // No playlists, no shelf: Home is not the place to start one (the Library and the Playlists
+    // page are). It comes back with the first playlist, since the list is watched live.
+    if (playlists.isNullOrEmpty()) return
 
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {

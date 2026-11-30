@@ -1396,4 +1396,11 @@
     <string name="playlists_on_youtube">On YouTube Music</string>
     <string name="playlists_on_spotify">On Spotify</string>
     <string name="playlists_empty">No playlists yet. Tap + to make one or import one.</string>
+    <string name="liked_in_favorites">In Favorites</string>
+    <string name="liked_synced_note">Synced to Favorites automatically, not a separate playlist</string>
+    <string name="liked_added_youtube">%1$s songs you liked on YouTube added to Favorites</string>
+    <string name="liked_added_spotify">%1$s songs you liked on Spotify added to Favorites</string>
+    <string name="spotify_liked_songs">Liked Songs</string>
+    <string name="liked_also_favorites">Also goes to Favorites</string>
+    <string name="liked_also_added_favorites">Also added to Favorites, and new Spotify likes will follow automatically</string>
 </resources>

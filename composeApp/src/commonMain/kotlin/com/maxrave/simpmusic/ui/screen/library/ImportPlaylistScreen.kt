@@ -1,5 +1,11 @@
 package com.maxrave.simpmusic.ui.screen.library
 
+import simpmusic.composeapp.generated.resources.liked_also_added_favorites
+import simpmusic.composeapp.generated.resources.liked_also_favorites
+import simpmusic.composeapp.generated.resources.liked_synced_note
+import simpmusic.composeapp.generated.resources.liked_in_favorites
+import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
+import com.maxrave.simpmusic.ui.icon.Favorite
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,7 +74,6 @@ import com.maxrave.simpmusic.ui.icon.FileOpen
 import com.maxrave.simpmusic.ui.icon.MusicNote
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.list.LocalPlaylistDestination
-import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.SpotifyLoginDestination
 import com.maxrave.simpmusic.ui.screen.home.ImportProgressDialog
 import com.maxrave.simpmusic.ui.theme.typo
@@ -106,9 +111,6 @@ import simpmusic.composeapp.generated.resources.import_spotify_note
 import simpmusic.composeapp.generated.resources.import_spotify_sign_in
 import simpmusic.composeapp.generated.resources.import_track_count
 import simpmusic.composeapp.generated.resources.import_your_spotify
-import simpmusic.composeapp.generated.resources.import_your_youtube
-import simpmusic.composeapp.generated.resources.import_youtube_sign_in
-import simpmusic.composeapp.generated.resources.log_in
 import simpmusic.composeapp.generated.resources.log_in_to_spotify
 import simpmusic.composeapp.generated.resources.retry
 
@@ -165,23 +167,7 @@ fun ImportPlaylistScreen(
                 onSignIn = { navController.navigate(SpotifyLoginDestination) },
                 onRetry = viewModel::loadSpotifyLibrary,
                 onToggle = viewModel::toggle,
-            )
-
-            item(key = "youtube_header") {
-                SectionHeader(stringResource(Res.string.import_your_youtube))
-            }
-            sourceSection(
-                keyPrefix = "youtube",
-                loggedIn = state.youTubeLoggedIn,
-                loading = state.youTubeLoading,
-                error = null,
-                sources = state.youTubeLibrary,
-                selected = state.selected,
-                signInText = Res.string.import_youtube_sign_in,
-                signInButton = Res.string.log_in,
-                onSignIn = { navController.navigate(LoginDestination) },
-                onRetry = viewModel::loadYouTubeLibrary,
-                onToggle = viewModel::toggle,
+                onOpenFavorites = { navController.navigate(favoritesDestination()) },
             )
 
             item(key = "file_header") { SectionHeader(stringResource(Res.string.import_from_file)) }
@@ -326,6 +312,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sourceSection(
     onSignIn: () -> Unit,
     onRetry: () -> Unit,
     onToggle: (ImportSource) -> Unit,
+    onOpenFavorites: () -> Unit,
 ) {
     when {
         !loggedIn ->
@@ -366,6 +353,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sourceSection(
                     Column(Modifier.weight(1f)) {
                         Text(source.title, style = typo().titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(sourceSubtitle(source), style = typo().bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (source.isLikedSongs) {
+                            Text(
+                                stringResource(Res.string.liked_also_favorites),
+                                style = typo().labelSmall,
+                                color = Color(0xFFE53935),
+                                maxLines = 1,
+                            )
+                        }
                     }
                     Checkbox(checked = source.key in selected, onCheckedChange = { onToggle(source) })
                 }
@@ -520,6 +515,9 @@ internal fun ImportRunDialog(
 private fun DoneDetails(done: PlaylistImportProgress.Done) {
     var showMissing by remember { mutableStateOf(false) }
     Text(stringResource(Res.string.import_added, done.added.toString()), style = typo().bodyMedium)
+    if (done.toFavorites) {
+        Text(stringResource(Res.string.liked_also_added_favorites), style = typo().bodySmall, color = Color(0xFFE53935))
+    }
     done.partialOf?.let { total ->
         Text(
             stringResource(Res.string.import_partial, (done.added + done.unmatched.size).toString(), total.toString()),
@@ -537,6 +535,54 @@ private fun DoneDetails(done: PlaylistImportProgress.Done) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 done.unmatched.forEach { Text("• $it", style = typo().bodySmall) }
             }
+        }
+    }
+}
+
+internal fun favoritesDestination() = LibraryDynamicPlaylistDestination(type = LibraryDynamicPlaylistType.Favorite.toStringParams())
+
+/**
+ * Liked songs of a connected account. They are not imported as a playlist: they sync into
+ * Favorites automatically, and this row says so instead of offering an Import button.
+ */
+@Composable
+internal fun FavoritesSyncRow(
+    title: String,
+    onClick: () -> Unit,
+) {
+    val red = Color(0xFFE53935)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(red.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(SimpIcons.Favorite, contentDescription = null, tint = red, modifier = Modifier.size(28.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = typo().titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(Res.string.liked_in_favorites),
+                    style = typo().labelSmall,
+                    color = red,
+                    maxLines = 1,
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(red.copy(alpha = 0.14f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(stringResource(Res.string.liked_synced_note), style = typo().bodySmall, maxLines = 2)
         }
     }
 }

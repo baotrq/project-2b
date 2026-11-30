@@ -214,6 +214,7 @@ fun LibraryScreen(
             }
 
             LibraryChipType.YOUR_LIBRARY -> {
+                viewModel.syncLikedSongs()
                 viewModel.getCanvasSong()
                 viewModel.getRecentlyAdded()
             }

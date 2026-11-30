@@ -94,7 +94,7 @@ class ImportPlaylistViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val localPlaylists: StateFlow<List<LibraryPlaylistRow>?> =
         localPlaylistRepository
-            .getAllLocalPlaylists()
+            .observeAllLocalPlaylists()
             .mapLatest { list ->
                 list.sortedByDescending { it.inLibrary }.map { entity ->
                     val spotifyId = importRepository.spotifySourceOf(entity.id)
@@ -177,6 +177,8 @@ class ImportPlaylistViewModel(
                     .getOrNull()
                     .orEmpty()
                     .filter { it.playlistType() == PlaylistType.Type.YOUTUBE_PLAYLIST && !it.browseId.isRadioPlaylistId() }
+                    // Liked Music goes to Favorites, not to a playlist.
+                    .filter { it.browseId.removePrefix("VL") != "LM" }
                     .map {
                         ImportSource(
                             service = ImportService.YOUTUBE,

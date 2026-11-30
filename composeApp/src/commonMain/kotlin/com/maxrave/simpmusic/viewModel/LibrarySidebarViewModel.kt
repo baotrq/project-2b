@@ -55,7 +55,7 @@ class LibrarySidebarViewModel(
         refreshes
             .flatMapLatest {
                 combine(
-                    localPlaylistRepository.getAllLocalPlaylists(),
+                    localPlaylistRepository.observeAllLocalPlaylists(),
                     playlistRepository.getLikedPlaylists(),
                     albumRepository.getLikedAlbums(),
                     artistRepository.getFollowedArtists(),

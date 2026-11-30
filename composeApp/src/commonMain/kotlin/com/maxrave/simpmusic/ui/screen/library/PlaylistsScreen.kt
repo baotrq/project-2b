@@ -68,6 +68,9 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import simpmusic.composeapp.generated.resources.liked_in_favorites
+import simpmusic.composeapp.generated.resources.liked_also_favorites
+import simpmusic.composeapp.generated.resources.youtube_liked_music
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.import_button
 import simpmusic.composeapp.generated.resources.import_spotify_sign_in
@@ -87,8 +90,8 @@ import simpmusic.composeapp.generated.resources.playlists_yours
 
 /**
  * Every playlist in one place: the ones in the app, each labelled by where it came from, then the
- * playlists on the signed-in YouTube and Spotify accounts that are not in the app yet, each with
- * an Import button. Replaces the separate "Your playlists" and "Your YouTube playlists" chips.
+ * signed-in YouTube account's playlists (live, nothing copied), then the Spotify ones not imported
+ * yet, each with an Import button. Replaces the separate "Your playlists" and "Your YouTube playlists" chips.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,7 +109,6 @@ fun PlaylistsScreen(
 
     // Account playlists already in the app are listed once, up top, not again as "not imported".
     val importedIds = local.orEmpty().mapNotNull { it.sourceId }.toSet()
-    val youTubeNotImported = state.youTubeLibrary.orEmpty().filter { it.id !in importedIds }
     val spotifyNotImported = state.spotifyLibrary.orEmpty().filter { it.id !in importedIds }
 
     Box(Modifier.fillMaxSize()) {
@@ -147,14 +149,22 @@ fun PlaylistsScreen(
 
                 state.youTubeLibrary == null -> item(key = "youtube_loading") { Loading() }
 
-                else ->
-                    items(youTubeNotImported, key = { "yt_${it.key}" }) { source ->
-                        NotImportedRow(
-                            source = source,
-                            onOpen = { navController.navigate(PlaylistDestination(source.id, isYourYouTubePlaylist = true)) },
-                            onImport = { viewModel.importOne(source) },
-                        )
+                else -> {
+                    item(key = "yt_liked") {
+                        // YouTube's own Liked Music: only what was liked there. It also feeds
+                        // Favorites by itself, which the row says.
+                        FavoritesSyncRow(stringResource(Res.string.youtube_liked_music)) {
+                            navController.navigate(PlaylistDestination(YOUTUBE_LIKED_MUSIC_ID))
+                        }
                     }
+                    // Read from the account each time the page opens, so they are always current;
+                    // nothing is copied.
+                    items(state.youTubeLibrary.orEmpty(), key = { "yt_${it.key}" }) { source ->
+                        AccountPlaylistRow(source) {
+                            navController.navigate(PlaylistDestination(source.id, isYourYouTubePlaylist = true))
+                        }
+                    }
+                }
             }
 
             item(key = "spotify_header") { SectionHeader(stringResource(Res.string.playlists_on_spotify)) }
@@ -263,6 +273,10 @@ private fun LocalRow(
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OriginTag(row.origin)
+                if (row.origin == PlaylistOrigin.SPOTIFY && row.sourceId == ImportSource.LIKED_SONGS) {
+                    Spacer(Modifier.width(4.dp))
+                    Tag(stringResource(Res.string.liked_in_favorites), FAVORITES_RED)
+                }
                 Spacer(Modifier.width(6.dp))
                 Text(
                     pluralStringResource(Res.plurals.liked_songs_count, row.songCount, row.songCount),
@@ -304,6 +318,35 @@ private fun Tag(
     )
 }
 
+/** A playlist on the YouTube account, shown live: tapping opens it, there is nothing to import. */
+@Composable
+private fun AccountPlaylistRow(
+    source: ImportSource,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SourceArtwork(source, size = 56)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(source.title, style = typo().titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OriginTag(PlaylistOrigin.YOUTUBE)
+                source.trackCount?.let { count ->
+                    Spacer(Modifier.width(6.dp))
+                    Text(pluralStringResource(Res.plurals.liked_songs_count, count, count), style = typo().bodySmall, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun NotImportedRow(
     source: ImportSource,
@@ -322,6 +365,10 @@ private fun NotImportedRow(
         Column(Modifier.weight(1f)) {
             Text(source.title, style = typo().titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
+            if (source.isLikedSongs) {
+                Text(stringResource(Res.string.liked_also_favorites), style = typo().labelSmall, color = FAVORITES_RED, maxLines = 1)
+                Spacer(Modifier.height(2.dp))
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Tag(stringResource(Res.string.playlists_not_imported), MaterialTheme.colorScheme.onSurfaceVariant)
                 source.trackCount?.let { count ->
@@ -365,3 +412,8 @@ private fun Loading() {
         CircularProgressIndicator(Modifier.size(28.dp))
     }
 }
+
+private val FAVORITES_RED = Color(0xFFE53935)
+
+/** YouTube Music's Liked Music playlist. */
+private const val YOUTUBE_LIKED_MUSIC_ID = "LM"

@@ -1,5 +1,8 @@
 package com.maxrave.simpmusic.viewModel
 
+import simpmusic.composeapp.generated.resources.liked_added_spotify
+import simpmusic.composeapp.generated.resources.liked_added_youtube
+import com.maxrave.domain.repository.PlaylistImportRepository
 import org.koin.core.component.inject
 import kotlinx.coroutines.flow.map
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
@@ -55,7 +58,7 @@ class HomeViewModel(
     /** The "Your playlists" shelf: local playlists, newest first; null until first read. */
     val localPlaylists: StateFlow<List<LocalPlaylistEntity>?> =
         localPlaylistRepository
-            .getAllLocalPlaylists()
+            .observeAllLocalPlaylists()
             .map { list -> list.sortedByDescending { it.inLibrary } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -105,7 +108,34 @@ class HomeViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
 
+    private val playlistImportRepository: PlaylistImportRepository by inject()
+
     init {
+        // Liked songs on YouTube and Spotify → Favorites, once signed in (and again after signing in later).
+        viewModelScope.launch {
+            dataStoreManager.loggedIn
+                .map { it == DataStoreManager.TRUE }
+                .distinctUntilChanged()
+                .collect { loggedIn ->
+                    if (loggedIn) {
+                        playlistImportRepository.syncYouTubeLiked().onSuccess { added ->
+                            if (added > 0) makeToast(org.jetbrains.compose.resources.getString(Res.string.liked_added_youtube, added.toString()))
+                        }
+                    }
+                }
+        }
+        viewModelScope.launch {
+            dataStoreManager.spdc
+                .map { it.isNotEmpty() }
+                .distinctUntilChanged()
+                .collect { loggedIn ->
+                    if (loggedIn) {
+                        playlistImportRepository.syncSpotifyLiked().onSuccess { added ->
+                            if (added > 0) makeToast(org.jetbrains.compose.resources.getString(Res.string.liked_added_spotify, added.toString()))
+                        }
+                    }
+                }
+        }
         viewModelScope.launch {
             if (dataStoreManager.cookie.first().isEmpty() &&
                 dataStoreManager.shouldShowLogInRequiredAlert.first() == TRUE
