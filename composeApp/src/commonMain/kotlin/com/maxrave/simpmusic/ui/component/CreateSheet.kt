@@ -1,5 +1,14 @@
 package com.maxrave.simpmusic.ui.component
 
+import simpmusic.composeapp.generated.resources.new_playlist
+import simpmusic.composeapp.generated.resources.import_playlist_description
+import com.maxrave.simpmusic.ui.icon.Link
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,6 +71,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import simpmusic.composeapp.generated.resources.import_playlist
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.create
 import simpmusic.composeapp.generated.resources.create_playlist_description
@@ -282,6 +292,8 @@ fun CreateLocalPlaylistSheet(
     onDismiss: () -> Unit,
     onCreate: (String) -> Unit,
     sharedViewModel: SharedViewModel = koinInject(),
+    /** Shown as a second button that leaves for the Import playlist screen; null hides it. */
+    onImport: (() -> Unit)? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
     var newTitle by remember { mutableStateOf("") }
@@ -304,43 +316,74 @@ fun CreateLocalPlaylistSheet(
             colors = CardDefaults.cardColors().copy(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
                 // The sheet is handed no insets, so nothing else lifts the field above the keyboard.
                 // Navigation bars are left out: EndOfModalBottomSheet already pads for them.
                 modifier = Modifier.windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars)),
             ) {
                 SheetHandle()
+                val create: () -> Unit = {
+                    if (newTitle.isBlank()) {
+                        coroutineScope.launch { sharedViewModel.makeToast(getString(Res.string.playlist_name_cannot_be_empty)) }
+                    } else {
+                        onCreate(newTitle.trim())
+                        coroutineScope.launch {
+                            sheetState.hide()
+                            onDismiss()
+                        }
+                    }
+                }
+                Text(
+                    text = stringResource(Res.string.new_playlist),
+                    style = typo().titleMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
                 OutlinedTextField(
                     value = newTitle,
                     onValueChange = { s -> newTitle = s },
-                    label = {
-                        Text(text = stringResource(Res.string.playlist_name))
-                    },
+                    label = { Text(text = stringResource(Res.string.playlist_name)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { create() }),
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp),
+                            .padding(horizontal = 16.dp),
                 )
-                Spacer(modifier = Modifier.height(5.dp))
-                TextButton(
-                    onClick = {
-                        if (newTitle.isBlank()) {
-                            coroutineScope.launch { sharedViewModel.makeToast(getString(Res.string.playlist_name_cannot_be_empty)) }
-                        } else {
-                            onCreate(newTitle)
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = create,
+                    enabled = newTitle.isNotBlank(),
+                    shape = RoundedCornerShape(50),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .padding(horizontal = 16.dp),
+                ) {
+                    Text(text = stringResource(Res.string.create), style = typo().titleSmall, color = LocalContentColor.current)
+                }
+                if (onImport != null) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    CreateRow(
+                        icon = SimpIcons.Link,
+                        title = stringResource(Res.string.import_playlist),
+                        subtitle = stringResource(Res.string.import_playlist_description),
+                        onClick = {
                             coroutineScope.launch {
                                 sheetState.hide()
                                 onDismiss()
+                                onImport()
                             }
-                        }
-                    },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.CenterHorizontally),
-                ) {
-                    Text(text = stringResource(Res.string.create))
+                        },
+                    )
                 }
+                Spacer(modifier = Modifier.height(8.dp))
                 EndOfModalBottomSheet()
             }
         }

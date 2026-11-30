@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.home
 
+import com.maxrave.simpmusic.ui.component.YourPlaylistsShelf
 import com.maxrave.simpmusic.ui.component.ForkUpdateDialog
 import com.maxrave.simpmusic.ui.component.DonatePrompt
 import androidx.compose.foundation.layout.exclude
@@ -883,6 +884,12 @@ fun HomeScreen(
                                             navController = navController,
                                             data = item,
                                         )
+                                    }
+                                    // Fork: the user's own playlists sit 4th, after the first three
+                                    // shelves (or last, on a Home shorter than that).
+                                    if (index == minOf(YOUR_PLAYLISTS_AFTER, orderedHome.lastIndex)) {
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                        YourPlaylistsShelf(homeViewModel = viewModel, navController = navController)
                                     }
                                 }
                             }
@@ -1777,3 +1784,6 @@ private fun HomeMoodChip(
         )
     }
 }
+
+/** Index of the shelf the "Your playlists" shelf follows, which makes it the 4th. */
+private const val YOUR_PLAYLISTS_AFTER = 2

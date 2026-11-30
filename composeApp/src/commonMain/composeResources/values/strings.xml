@@ -15,6 +15,10 @@
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>
     </plurals>
+    <plurals name="library_playlist_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
     <plurals name="library_artist_count">
         <item quantity="one">%1$d artist</item>
         <item quantity="other">%1$d artists</item>
@@ -1359,4 +1363,37 @@
     <string name="browser_login_rejected">Sign-in could not be verified. Check your connection, or sign in again in this browser profile and refresh.</string>
     <string name="browser_login_refresh">Refresh browser profiles</string>
     <string name="soundcloud_play_count_info">%1$s - song info</string>
+    <string name="import_playlist">Import playlist</string>
+    <string name="import_link_hint">Paste a YouTube Music or Spotify playlist link</string>
+    <string name="import_link_invalid">That isn't a playlist link</string>
+    <string name="import_button">Import</string>
+    <string name="import_track_count">%1$s tracks</string>
+    <string name="import_your_spotify">Your Spotify</string>
+    <string name="import_your_youtube">Your YouTube Music</string>
+    <string name="import_from_file">From a file</string>
+    <string name="import_spotify_sign_in">Log in to Spotify to see your playlists and Liked Songs</string>
+    <string name="import_youtube_sign_in">Log in to YouTube to see your playlists</string>
+    <string name="import_selected">Import %1$s</string>
+    <string name="import_reading">Reading playlist…</string>
+    <string name="import_matching">Finding songs on YouTube Music: %1$s of %2$s</string>
+    <string name="import_playlist_n_of">Playlist %1$s of %2$s</string>
+    <string name="import_done">Import finished</string>
+    <string name="import_added">%1$s songs added</string>
+    <string name="import_not_found">%1$s not found on YouTube Music</string>
+    <string name="import_partial">Only the first %1$s of %2$s tracks could be read. Log in to Spotify to import all of them.</string>
+    <string name="import_open_playlist">Open playlist</string>
+    <string name="import_done_button">Done</string>
+    <string name="import_resync_spotify">Re-sync from Spotify</string>
+    <string name="import_up_to_date">Already up to date</string>
+    <string name="import_spotify_note">Spotify songs are matched to YouTube Music; any that can't be found are listed afterwards.</string>
+    <string name="new_playlist">New playlist</string>
+    <string name="import_playlist_description">From a Spotify or YouTube Music link, or your accounts</string>
+    <string name="playlists_yours">Your playlists</string>
+    <string name="playlists_origin_spotify">From Spotify</string>
+    <string name="playlists_origin_youtube">YouTube Music</string>
+    <string name="playlists_origin_local">Nhạc Nhẽo</string>
+    <string name="playlists_not_imported">Not imported</string>
+    <string name="playlists_on_youtube">On YouTube Music</string>
+    <string name="playlists_on_spotify">On Spotify</string>
+    <string name="playlists_empty">No playlists yet. Tap + to make one or import one.</string>
 </resources>

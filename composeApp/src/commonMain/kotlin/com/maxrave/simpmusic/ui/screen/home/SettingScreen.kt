@@ -3670,7 +3670,7 @@ private fun SettingTopBar(
  * half-populated with no way to tell the user which half.
  */
 @Composable
-private fun ImportProgressDialog(
+internal fun ImportProgressDialog(
     progress: ImportProgress,
     onDismiss: () -> Unit,
 ) {

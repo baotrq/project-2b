@@ -15,6 +15,8 @@ import com.maxrave.common.DESC
 import com.maxrave.common.LOCAL_PLAYLIST_ID
 import com.maxrave.common.TITLE
 import com.maxrave.data.db.Converters
+import com.maxrave.domain.data.model.importdata.PlaylistImportProgress
+import com.maxrave.domain.repository.PlaylistImportRepository
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.DownloadState.STATE_DOWNLOADED
 import com.maxrave.domain.data.entities.DownloadState.STATE_DOWNLOADING
@@ -63,6 +65,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
 import org.koin.core.component.inject
+import simpmusic.composeapp.generated.resources.import_added
+import simpmusic.composeapp.generated.resources.import_matching
+import simpmusic.composeapp.generated.resources.import_up_to_date
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.add_to_queue
 import simpmusic.composeapp.generated.resources.added_to_playlist
@@ -722,6 +727,56 @@ class LocalPlaylistViewModel(
                     updatePlaylistState(id, refresh = true)
                 }
                 hideLoadingDialog()
+            }
+        }
+    }
+
+    private val playlistImportRepository: PlaylistImportRepository by inject()
+
+    private val _isSpotifyImport = MutableStateFlow(false)
+
+    /** Whether the open playlist was imported from Spotify, which puts "Re-sync from Spotify" in its menu. */
+    val isSpotifyImport: StateFlow<Boolean> = _isSpotifyImport
+
+    fun checkSpotifyImport(id: Long) {
+        viewModelScope.launch { _isSpotifyImport.value = playlistImportRepository.isSpotifyImport(id) }
+    }
+
+    /** Adds the tracks that are new on Spotify since the last import or re-sync. */
+    fun resyncSpotify(id: Long) {
+        viewModelScope.launch {
+            showLoadingDialog(message = getString(Res.string.syncing))
+            playlistImportRepository.resync(id).collect { progress ->
+                when (progress) {
+                    is PlaylistImportProgress.Matching ->
+                        showLoadingDialog(
+                            message =
+                                org.jetbrains.compose.resources.getString(
+                                    Res.string.import_matching,
+                                    progress.done.toString(),
+                                    progress.total.toString(),
+                                ),
+                        )
+
+                    is PlaylistImportProgress.Done -> {
+                        hideLoadingDialog()
+                        makeToast(
+                            if (progress.added == 0) {
+                                getString(Res.string.import_up_to_date)
+                            } else {
+                                org.jetbrains.compose.resources.getString(Res.string.import_added, progress.added.toString())
+                            },
+                        )
+                        updatePlaylistState(id, refresh = true)
+                    }
+
+                    is PlaylistImportProgress.Error -> {
+                        hideLoadingDialog()
+                        makeToast(progress.message)
+                    }
+
+                    PlaylistImportProgress.Reading -> {}
+                }
             }
         }
     }

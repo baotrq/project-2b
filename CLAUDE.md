@@ -1321,6 +1321,14 @@ if (getPlatform() == Platform.Android) {
   - **Browser import** writes through `SettingsViewModel.addAccount` / `saveSpotifySpdc`, the same paths as a pasted cookie.
   - `NetworkFirstInterceptorTest.localFilesAreNotSentThroughTheNetworkFirstPath` fails on Windows; nothing in this port touched it, so it predates the branch.
 
+- **Fork: import playlists from Spotify and YouTube Music, one Playlists page (2026-11-30, 2.6.0.4)**: Library's create sheet, Home's "Your playlists" shelf and the Playlists page lead to `ImportPlaylistScreen` (`ImportPlaylistDestination(link)`): a link box (any `open.spotify.com/playlist/…`, `spotify:playlist:…` or YouTube `list=` link, recognised by `ImportLink` in `core/domain`), the signed-in Spotify library (Liked Songs + playlists) and YouTube library with checkboxes, and the old file import. A Spotify link pasted into Search opens it too. Every route ends as a local playlist. Layers: `PlaylistImportRepository` (domain), `PlaylistImportRepositoryImpl` + `importplaylist/TrackMatcher` (data), `SpotifyPlaylistParser` + `fetchPlaylist`/`fetchLikedSongs`/`fetchLibraryPlaylists`/`getEmbedPlaylist`/`getPlaylistSongCount` on `Spotify` (service), `ImportPlaylistViewModel` (app).
+  - **Spotify is read through the web player's own GraphQL** (`api-partner.spotify.com/pathfinder/v2/query`, persisted-query hashes from ArchiveTune, GPL-3.0, in `SpotifyOperations`), not the Web API, which since 2024-11-27 answers 404 for Spotify-owned playlists. Signed in it uses the cached sp_dc personal token; signed out `getAnonymousToken()` (`SpotifyAuth.refreshToken("")`) reads public playlists in full (measured: 150/150). If GraphQL is refused (or a hash rotates: `SpotifyApiException.hashRotated`), the embed page (`open.spotify.com/embed/playlist/<id>`, `__NEXT_DATA__`) still gives the first 100, and the result says how many were left out. The public playlist page states the true count in `music:song_count` only to a bare `Mozilla/5.0` user agent; a full browser UA gets the client-rendered page without it.
+  - **Matching** (`TrackMatcher`): search YouTube Music's song filter for "title (minus feat.) + first artist", score title 0.5 / artist 0.3 / length 0.2, threshold 0.6. A different artist, or a version word (live, remix, acoustic…) on one side only, scores 0 — unmatched tracks are listed, never guessed. 4 searches at a time.
+  - **YouTube imports** go through `getFullPlaylistData` + `syncYouTubePlaylistToLocalPlaylist`, the "Save to local playlist" path, so they stay linked to YouTube.
+  - **Re-sync from Spotify** (⋯ on a Spotify-imported local playlist): DataStore `spotify_import_<localId>` holds `{source, seen}`; re-sync adds only Spotify tracks not in `seen`, so songs removed here stay removed. Not carried by Library sync or backups.
+  - **Playlists page** (`PlaylistsDestination`, from the Playlists card that replaced Cached in Your library, and Home's shelf More): local playlists tagged From Spotify / YouTube Music / Nhạc Nhẽo, then account playlists not imported yet with an Import button. The "Your playlists" and "Your YouTube playlists" chips are gone (enum values kept; a saved or linked one lands on Your library or the page).
+  - **Home's "Your playlists" shelf** sits 4th (`YOUR_PLAYLISTS_AFTER = 2` in `HomeScreen`), New-release-sized covers, ending in a "+" tile.
+
 ## 🔄 CLAUDE.md Auto-Update Rule (MANDATORY)
 
 After completing any of the following types of changes, the AI agent **MUST** update this CLAUDE.md file:
@@ -1345,6 +1353,6 @@ After completing any of the following types of changes, the AI agent **MUST** up
 
 *This document helps AI Agents quickly understand the SimpMusic project. Update regularly when there are major changes to architecture or structure.*
 
-**Last updated**: 2026-11-26
+**Last updated**: 2026-11-30
 **Project version**: Check latest release on GitHub
 **Maintained by**: maxrave-dev and contributors

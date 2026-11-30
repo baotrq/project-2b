@@ -31,6 +31,9 @@ import com.maxrave.simpmusic.ui.screen.home.analytics.monthFullNameResource
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -131,11 +134,17 @@ class LibraryViewModel(
     val libraryOverview: StateFlow<LibraryOverview?> get() = _libraryOverview.asStateFlow()
 
     /**
-     * The Cached card's count and newest artwork. Kept apart from [libraryOverview] because the
-     * player cache is no table to observe: the screen asks again each time it is shown.
+     * The Playlists card: how many local playlists there are and the covers of the newest. Follows
+     * the table, so a playlist created or imported shows up at once.
      */
-    private val _cachedPreview: MutableStateFlow<LibraryCollectionPreview?> = MutableStateFlow(null)
-    val cachedPreview: StateFlow<LibraryCollectionPreview?> get() = _cachedPreview.asStateFlow()
+    val playlistsPreview: StateFlow<LibraryCollectionPreview?> =
+        localPlaylistRepository
+            .getAllLocalPlaylists()
+            .map { playlists ->
+                val newest = playlists.sortedByDescending { it.inLibrary }
+                // The same three the other cards fan out.
+                LibraryCollectionPreview(newest.size, newest.mapNotNull { it.thumbnail?.takeIf(String::isNotBlank) }.take(3))
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val youtubeLoggedIn = dataStoreManager.loggedIn.mapLatest { it == DataStoreManager.TRUE }
@@ -171,14 +180,6 @@ class LibraryViewModel(
         }
         viewModelScope.launch {
             commonRepository.getLibraryOverview().collect { _libraryOverview.value = it }
-        }
-    }
-
-    fun refreshCachedPreview() {
-        viewModelScope.launch {
-            val songs = loadCachedSongs(cacheRepository, songRepository)
-            // The same three the other cards fan out.
-            _cachedPreview.value = LibraryCollectionPreview(songs.size, songs.mapNotNull { it.thumbnails }.take(3))
         }
     }
 

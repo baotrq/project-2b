@@ -105,6 +105,8 @@ import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.utils.connectArtists
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
+import com.maxrave.domain.data.model.importdata.ImportLink
+import com.maxrave.simpmusic.ui.navigation.destination.library.ImportPlaylistDestination
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.ui.PlatformBackHandler
 import com.maxrave.simpmusic.expect.ui.SongRecognitionSheet
@@ -1138,7 +1140,12 @@ fun SearchScreen(
                         // shared links, so it plays or opens straight away instead of being
                         // searched for as text. Anything else falls through to a normal search.
                         val deepLink = query.toAppDeepLinkOrNull()
-                        if (deepLink != null) {
+                        if (ImportLink.isSpotify(query)) {
+                            // A Spotify playlist cannot be opened as it is; its tracks first have to
+                            // be found on YouTube Music, which is what the import screen does.
+                            focusManager.clearFocus()
+                            navController.navigate(ImportPlaylistDestination(query.trim()))
+                        } else if (deepLink != null) {
                             focusManager.clearFocus()
                             sharedViewModel.setIntent(GenericIntent(data = deepLink))
                         } else if (query.isNotEmpty()) {

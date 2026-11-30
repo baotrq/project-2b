@@ -46,6 +46,8 @@ import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import simpmusic.composeapp.generated.resources.playlists
+import simpmusic.composeapp.generated.resources.library_playlist_count
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.cached
 import simpmusic.composeapp.generated.resources.downloaded
@@ -58,17 +60,17 @@ import simpmusic.composeapp.generated.resources.most_played
 
 /**
  * The collections at the top of the Your library tab: Favorite as the wide card, then Followed,
- * Most played and Downloaded — and on Android, Cached, which turns the row of three into a 2×2
- * grid (Desktop keeps no song cache). Each card fans out the artwork of its newest items; with
+ * Most played, Downloaded and Playlists (the local playlists) as a 2×2 grid. Each card fans out the artwork of its newest items; with
  * nothing in it yet the fan is a set of empty dashed sleeves, so a new user sees the same shapes
- * waiting to be filled rather than a blank card. [overview] and [cached] are null until their first
+ * waiting to be filled rather than a blank card. [overview] and [playlists] are null until their first
  * read lands, and the cards then draw their titles alone.
  */
 @Composable
 fun LibraryTilingBox(
     navController: NavController,
     overview: LibraryOverview?,
-    cached: LibraryCollectionPreview?,
+    playlists: LibraryCollectionPreview?,
+    onOpenPlaylists: () -> Unit,
 ) {
     val container = libraryCardColor()
     val open = { type: LibraryDynamicPlaylistType ->
@@ -109,28 +111,21 @@ fun LibraryTilingBox(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         FavoriteCard(overview?.favorite, container) { open(LibraryDynamicPlaylistType.Favorite) }
-        if (getPlatform() == Platform.Android) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                followedCard(Modifier.weight(1f))
-                mostPlayedCard(Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                downloadedCard(Modifier.weight(1f))
-                CollectionCard(
-                    title = Res.string.cached,
-                    preview = cached,
-                    countText = cached?.count?.let { pluralStringResource(Res.plurals.liked_songs_count, it, it) },
-                    round = false,
-                    container = container,
-                    modifier = Modifier.weight(1f),
-                ) { open(LibraryDynamicPlaylistType.Cached) }
-            }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                followedCard(Modifier.weight(1f))
-                mostPlayedCard(Modifier.weight(1f))
-                downloadedCard(Modifier.weight(1f))
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            followedCard(Modifier.weight(1f))
+            mostPlayedCard(Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            downloadedCard(Modifier.weight(1f))
+            CollectionCard(
+                title = Res.string.playlists,
+                preview = playlists,
+                countText = playlists?.count?.let { pluralStringResource(Res.plurals.library_playlist_count, it, it) },
+                round = false,
+                container = container,
+                modifier = Modifier.weight(1f),
+                onClick = onOpenPlaylists,
+            )
         }
     }
 }

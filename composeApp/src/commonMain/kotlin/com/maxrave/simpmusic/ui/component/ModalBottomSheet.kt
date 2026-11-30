@@ -209,6 +209,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import simpmusic.composeapp.generated.resources.import_resync_spotify
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.add_lyrics
 import simpmusic.composeapp.generated.resources.add_to_a_playlist
@@ -3361,6 +3362,8 @@ fun LocalPlaylistBottomSheet(
     onSync: () -> Unit,
     onUpdatePlaylist: () -> Unit,
     onDelete: () -> Unit,
+    /** Set for a playlist imported from Spotify: adds "Re-sync from Spotify". */
+    onResyncSpotify: (() -> Unit)? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
     var showEditTitle by remember { mutableStateOf(false) }
@@ -3525,6 +3528,12 @@ fun LocalPlaylistBottomSheet(
                         enable = (ytPlaylistId != null),
                     ) {
                         onUpdatePlaylist()
+                    }
+                    if (onResyncSpotify != null) {
+                        ActionButton(icon = SimpIcons.Sync, text = Res.string.import_resync_spotify) {
+                            onResyncSpotify()
+                            hideModalBottomSheet()
+                        }
                     }
                     ActionButton(icon = SimpIcons.Delete, text = Res.string.delete_playlist) {
                         onDelete()

@@ -1,5 +1,9 @@
 package com.maxrave.simpmusic.viewModel
 
+import org.koin.core.component.inject
+import kotlinx.coroutines.flow.map
+import com.maxrave.domain.data.entities.LocalPlaylistEntity
+import com.maxrave.domain.repository.LocalPlaylistRepository
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.SongEntity
@@ -46,6 +50,15 @@ class HomeViewModel(
     private val dataStoreManager: DataStoreManager,
     private val homeRepository: HomeRepository,
 ) : BaseViewModel() {
+    private val localPlaylistRepository: LocalPlaylistRepository by inject()
+
+    /** The "Your playlists" shelf: local playlists, newest first; null until first read. */
+    val localPlaylists: StateFlow<List<LocalPlaylistEntity>?> =
+        localPlaylistRepository
+            .getAllLocalPlaylists()
+            .map { list -> list.sortedByDescending { it.inLibrary } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private val _homeItemList: MutableStateFlow<List<HomeItem>> =
         MutableStateFlow(arrayListOf())
     val homeItemList: StateFlow<List<HomeItem>> = _homeItemList

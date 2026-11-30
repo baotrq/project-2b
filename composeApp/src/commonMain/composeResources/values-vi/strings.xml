@@ -14,6 +14,9 @@
     <plurals name="liked_songs_count">
         <item quantity="other">%1$d bài hát</item>
     </plurals>
+    <plurals name="library_playlist_count">
+        <item quantity="other">%1$d danh sách phát</item>
+    </plurals>
     <plurals name="library_artist_count">
         <item quantity="other">%1$d nghệ sĩ</item>
     </plurals>
@@ -1236,4 +1239,37 @@
     <string name="add_lyrics_import">Nhập tệp .lrc</string>
     <string name="add_lyrics_import_failed">Không đọc được tệp này</string>
     <string name="lyrics_fix_removed">Đã gỡ bản sửa đã chia sẻ</string>
+    <string name="import_playlist">Nhập danh sách phát</string>
+    <string name="import_link_hint">Dán liên kết danh sách phát YouTube Music hoặc Spotify</string>
+    <string name="import_link_invalid">Đây không phải liên kết danh sách phát</string>
+    <string name="import_button">Nhập</string>
+    <string name="import_track_count">%1$s bài</string>
+    <string name="import_your_spotify">Spotify của bạn</string>
+    <string name="import_your_youtube">YouTube Music của bạn</string>
+    <string name="import_from_file">Từ tệp</string>
+    <string name="import_spotify_sign_in">Đăng nhập Spotify để xem danh sách phát và Bài hát đã thích</string>
+    <string name="import_youtube_sign_in">Đăng nhập YouTube để xem danh sách phát của bạn</string>
+    <string name="import_selected">Nhập %1$s</string>
+    <string name="import_reading">Đang đọc danh sách phát…</string>
+    <string name="import_matching">Đang tìm bài trên YouTube Music: %1$s/%2$s</string>
+    <string name="import_playlist_n_of">Danh sách %1$s/%2$s</string>
+    <string name="import_done">Đã nhập xong</string>
+    <string name="import_added">Đã thêm %1$s bài</string>
+    <string name="import_not_found">%1$s bài không có trên YouTube Music</string>
+    <string name="import_partial">Chỉ đọc được %1$s/%2$s bài đầu. Đăng nhập Spotify để nhập toàn bộ.</string>
+    <string name="import_open_playlist">Mở danh sách phát</string>
+    <string name="import_done_button">Xong</string>
+    <string name="import_resync_spotify">Đồng bộ lại từ Spotify</string>
+    <string name="import_up_to_date">Đã cập nhật đầy đủ</string>
+    <string name="import_spotify_note">Bài từ Spotify được dò sang YouTube Music; bài nào không tìm thấy sẽ được liệt kê sau khi nhập.</string>
+    <string name="new_playlist">Danh sách phát mới</string>
+    <string name="import_playlist_description">Từ liên kết Spotify, YouTube Music hoặc tài khoản của bạn</string>
+    <string name="playlists_yours">Danh sách phát của bạn</string>
+    <string name="playlists_origin_spotify">Từ Spotify</string>
+    <string name="playlists_origin_youtube">YouTube Music</string>
+    <string name="playlists_origin_local">Nhạc Nhẽo</string>
+    <string name="playlists_not_imported">Chưa nhập</string>
+    <string name="playlists_on_youtube">Trên YouTube Music</string>
+    <string name="playlists_on_spotify">Trên Spotify</string>
+    <string name="playlists_empty">Chưa có danh sách phát. Chạm + để tạo hoặc nhập.</string>
 </resources>

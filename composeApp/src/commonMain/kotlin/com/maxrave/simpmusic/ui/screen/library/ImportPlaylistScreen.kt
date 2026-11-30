@@ -1,0 +1,542 @@
+package com.maxrave.simpmusic.ui.screen.library
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import coil3.compose.AsyncImage
+import com.eygraber.uri.toKmpUri
+import com.maxrave.domain.data.model.importdata.ImportService
+import com.maxrave.domain.data.model.importdata.ImportSource
+import com.maxrave.domain.data.model.importdata.PlaylistImportProgress
+import com.maxrave.simpmusic.expect.ui.filePickerResult
+import com.maxrave.simpmusic.extension.ultraThinBarStyle
+import com.maxrave.simpmusic.ui.component.RippleIconButton
+import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
+import com.maxrave.simpmusic.ui.icon.Close
+import com.maxrave.simpmusic.ui.icon.FileOpen
+import com.maxrave.simpmusic.ui.icon.MusicNote
+import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.navigation.destination.list.LocalPlaylistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
+import com.maxrave.simpmusic.ui.navigation.destination.login.SpotifyLoginDestination
+import com.maxrave.simpmusic.ui.screen.home.ImportProgressDialog
+import com.maxrave.simpmusic.ui.theme.typo
+import com.maxrave.simpmusic.viewModel.ImportPlaylistUiState
+import com.maxrave.simpmusic.viewModel.ImportPlaylistViewModel
+import com.maxrave.simpmusic.viewModel.ImportRun
+import com.maxrave.simpmusic.viewModel.ImportViewModel
+import com.maxrave.simpmusic.viewModel.key
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.cancel
+import simpmusic.composeapp.generated.resources.import_added
+import simpmusic.composeapp.generated.resources.import_button
+import simpmusic.composeapp.generated.resources.import_done
+import simpmusic.composeapp.generated.resources.import_done_button
+import simpmusic.composeapp.generated.resources.import_failed
+import simpmusic.composeapp.generated.resources.import_from_file
+import simpmusic.composeapp.generated.resources.import_link_hint
+import simpmusic.composeapp.generated.resources.import_link_invalid
+import simpmusic.composeapp.generated.resources.import_matching
+import simpmusic.composeapp.generated.resources.import_not_found
+import simpmusic.composeapp.generated.resources.import_open_playlist
+import simpmusic.composeapp.generated.resources.import_partial
+import simpmusic.composeapp.generated.resources.import_playlist
+import simpmusic.composeapp.generated.resources.import_playlist_n_of
+import simpmusic.composeapp.generated.resources.import_playlists_from_other_apps
+import simpmusic.composeapp.generated.resources.import_reading
+import simpmusic.composeapp.generated.resources.import_selected
+import simpmusic.composeapp.generated.resources.import_spotify_note
+import simpmusic.composeapp.generated.resources.import_spotify_sign_in
+import simpmusic.composeapp.generated.resources.import_track_count
+import simpmusic.composeapp.generated.resources.import_your_spotify
+import simpmusic.composeapp.generated.resources.import_your_youtube
+import simpmusic.composeapp.generated.resources.import_youtube_sign_in
+import simpmusic.composeapp.generated.resources.log_in
+import simpmusic.composeapp.generated.resources.log_in_to_spotify
+import simpmusic.composeapp.generated.resources.retry
+
+/**
+ * One place to bring a playlist in, whatever it comes from: a pasted YouTube Music or Spotify
+ * link, the playlists of a signed-in account, or a file from the web converter. Every route ends
+ * the same way, as a local playlist in the Library.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ImportPlaylistScreen(
+    innerPadding: PaddingValues,
+    navController: NavController,
+    initialLink: String,
+    viewModel: ImportPlaylistViewModel = koinViewModel(),
+    fileImportViewModel: ImportViewModel = koinViewModel(),
+) {
+    val hazeState = rememberHazeState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val run by viewModel.run.collectAsStateWithLifecycle()
+    val fileImportState by fileImportViewModel.importState.collectAsStateWithLifecycle()
+    var appliedInitialLink by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(initialLink) {
+        if (!appliedInitialLink && initialLink.isNotBlank()) {
+            appliedInitialLink = true
+            viewModel.setLink(initialLink)
+        }
+    }
+    val fileLauncher = filePickerResult { uri -> uri?.let { fileImportViewModel.import(it.toKmpUri()) } }
+
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().hazeSource(hazeState),
+            contentPadding =
+                PaddingValues(
+                    top = innerPadding.calculateTopPadding() + 72.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 96.dp,
+                ),
+        ) {
+            item(key = "link") { LinkSection(state, viewModel) }
+
+            item(key = "spotify_header") {
+                SectionHeader(stringResource(Res.string.import_your_spotify))
+            }
+            sourceSection(
+                keyPrefix = "spotify",
+                loggedIn = state.spotifyLoggedIn,
+                loading = state.spotifyLoading,
+                error = state.spotifyError,
+                sources = state.spotifyLibrary,
+                selected = state.selected,
+                signInText = Res.string.import_spotify_sign_in,
+                signInButton = Res.string.log_in_to_spotify,
+                onSignIn = { navController.navigate(SpotifyLoginDestination) },
+                onRetry = viewModel::loadSpotifyLibrary,
+                onToggle = viewModel::toggle,
+            )
+
+            item(key = "youtube_header") {
+                SectionHeader(stringResource(Res.string.import_your_youtube))
+            }
+            sourceSection(
+                keyPrefix = "youtube",
+                loggedIn = state.youTubeLoggedIn,
+                loading = state.youTubeLoading,
+                error = null,
+                sources = state.youTubeLibrary,
+                selected = state.selected,
+                signInText = Res.string.import_youtube_sign_in,
+                signInButton = Res.string.log_in,
+                onSignIn = { navController.navigate(LoginDestination) },
+                onRetry = viewModel::loadYouTubeLibrary,
+                onToggle = viewModel::toggle,
+            )
+
+            item(key = "file_header") { SectionHeader(stringResource(Res.string.import_from_file)) }
+            item(key = "file") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { fileLauncher.launch() }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(SimpIcons.FileOpen, contentDescription = null, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(16.dp))
+                    Text(stringResource(Res.string.import_playlists_from_other_apps), style = typo().bodyMedium)
+                }
+            }
+        }
+
+        TopAppBar(
+            modifier = Modifier.align(Alignment.TopCenter).hazeBlur(HazeInput.Sources(hazeState), ultraThinBarStyle()),
+            title = { Text(stringResource(Res.string.import_playlist), style = typo().titleMedium) },
+            navigationIcon = {
+                Box(Modifier.padding(horizontal = 5.dp)) {
+                    RippleIconButton(SimpIcons.ArrowBackIosNew, Modifier.size(32.dp), true, tint = MaterialTheme.colorScheme.onSurface) {
+                        navController.navigateUp()
+                    }
+                }
+            },
+            actions = {
+                // In the bar rather than floating at the bottom, where the mini player and the
+                // navigation bar can cover it.
+                if (state.selected.isNotEmpty()) {
+                    Button(
+                        onClick = viewModel::importSelected,
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        modifier = Modifier.padding(end = 12.dp).height(36.dp),
+                    ) {
+                        Text(
+                            stringResource(Res.string.import_selected, state.selected.size.toString()),
+                            style = typo().labelLarge,
+                            color = LocalContentColor.current,
+                        )
+                    }
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+        )
+
+        fileImportState?.let { ImportProgressDialog(progress = it, onDismiss = fileImportViewModel::dismiss) }
+    }
+
+    run?.let { current ->
+        ImportRunDialog(
+            run = current,
+            onDismiss = viewModel::dismissRun,
+            onOpen = { id ->
+                viewModel.dismissRun()
+                navController.navigate(LocalPlaylistDestination(id))
+            },
+            onSpotifyLogin = {
+                viewModel.dismissRun()
+                navController.navigate(SpotifyLoginDestination)
+            },
+        )
+    }
+}
+
+@Composable
+private fun LinkSection(
+    state: ImportPlaylistUiState,
+    viewModel: ImportPlaylistViewModel,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        OutlinedTextField(
+            value = state.link,
+            onValueChange = viewModel::setLink,
+            label = { Text(stringResource(Res.string.import_link_hint)) },
+            singleLine = true,
+            isError = state.linkInvalid,
+            supportingText =
+                if (state.linkInvalid) {
+                    { Text(stringResource(Res.string.import_link_invalid)) }
+                } else {
+                    null
+                },
+            trailingIcon =
+                if (state.link.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { viewModel.setLink("") }) {
+                            Icon(SimpIcons.Close, contentDescription = null)
+                        }
+                    }
+                } else {
+                    null
+                },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        val source = state.preview ?: state.linkSource
+        if (source != null) {
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SourceArtwork(source, size = 64)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    when {
+                        state.preview != null -> {
+                            Text(state.preview.title, style = typo().titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(sourceSubtitle(state.preview), style = typo().bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+
+                        state.previewLoading -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+
+                        state.previewError != null ->
+                            Text(state.previewError, style = typo().bodySmall, color = MaterialTheme.colorScheme.error)
+
+                        else -> Text(serviceName(source.service), style = typo().bodySmall)
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = viewModel::importLink, enabled = !state.previewLoading) {
+                    Text(stringResource(Res.string.import_button), color = LocalContentColor.current)
+                }
+            }
+            if (source.service == ImportService.SPOTIFY) {
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(Res.string.import_spotify_note), style = typo().bodySmall)
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.sourceSection(
+    keyPrefix: String,
+    loggedIn: Boolean,
+    loading: Boolean,
+    error: String?,
+    sources: List<ImportSource>?,
+    selected: Set<String>,
+    signInText: org.jetbrains.compose.resources.StringResource,
+    signInButton: org.jetbrains.compose.resources.StringResource,
+    onSignIn: () -> Unit,
+    onRetry: () -> Unit,
+    onToggle: (ImportSource) -> Unit,
+) {
+    when {
+        !loggedIn ->
+            item(key = "${keyPrefix}_signin") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Text(stringResource(signInText), style = typo().bodyMedium)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = onSignIn) { Text(stringResource(signInButton), color = LocalContentColor.current) }
+                }
+            }
+
+        loading && sources == null ->
+            item(key = "${keyPrefix}_loading") {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(28.dp))
+                }
+            }
+
+        error != null && sources == null ->
+            item(key = "${keyPrefix}_error") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Text(error, style = typo().bodySmall, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onRetry) { Text(stringResource(Res.string.retry), color = LocalContentColor.current) }
+                }
+            }
+
+        else ->
+            items(sources.orEmpty(), key = { "${keyPrefix}_${it.key}" }) { source ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onToggle(source) }
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SourceArtwork(source, size = 48)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(source.title, style = typo().titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(sourceSubtitle(source), style = typo().bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Checkbox(checked = source.key in selected, onCheckedChange = { onToggle(source) })
+                }
+            }
+    }
+}
+
+@Composable
+internal fun SectionHeader(text: String) {
+    Text(
+        text = text,
+        style = typo().labelMedium,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
+    )
+}
+
+@Composable
+internal fun SourceArtwork(
+    source: ImportSource,
+    size: Int,
+) {
+    val shape = RoundedCornerShape(6.dp)
+    if (source.thumbnail.isNullOrBlank()) {
+        Box(
+            Modifier.size(size.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(SimpIcons.MusicNote, contentDescription = null, modifier = Modifier.size((size / 2).dp))
+        }
+    } else {
+        AsyncImage(
+            model = source.thumbnail,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            placeholder = rememberVectorPainter(SimpIcons.MusicNote),
+            modifier = Modifier.size(size.dp).clip(shape),
+        )
+    }
+}
+
+private fun serviceName(service: ImportService) =
+    when (service) {
+        ImportService.SPOTIFY -> "Spotify"
+        ImportService.YOUTUBE -> "YouTube Music"
+    }
+
+@Composable
+internal fun sourceSubtitle(source: ImportSource): String =
+    listOfNotNull(
+        serviceName(source.service),
+        source.owner?.takeIf { it.isNotBlank() },
+        source.trackCount?.let { stringResource(Res.string.import_track_count, it.toString()) },
+    ).joinToString(" · ")
+
+@Composable
+internal fun ImportRunDialog(
+    run: ImportRun,
+    onDismiss: () -> Unit,
+    onOpen: (Long) -> Unit,
+    onSpotifyLogin: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { if (run.finished) onDismiss() },
+        properties = DialogProperties(dismissOnBackPress = run.finished, dismissOnClickOutside = run.finished),
+        title = {
+            Text(
+                stringResource(if (run.finished) Res.string.import_done else Res.string.import_playlist),
+                style = typo().titleSmall,
+            )
+        },
+        text = {
+            if (!run.finished) {
+                Column {
+                    if (run.count > 1) {
+                        Text(
+                            stringResource(Res.string.import_playlist_n_of, (run.index + 1).toString(), run.count.toString()),
+                            style = typo().bodySmall,
+                        )
+                    }
+                    Text(run.currentTitle, style = typo().titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(8.dp))
+                    when (val p = run.progress) {
+                        is PlaylistImportProgress.Matching -> {
+                            Text(stringResource(Res.string.import_matching, p.done.toString(), p.total.toString()), style = typo().bodyMedium)
+                            Spacer(Modifier.height(12.dp))
+                            LinearProgressIndicator(
+                                progress = { if (p.total > 0) p.done.toFloat() / p.total else 0f },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+
+                        else -> {
+                            Text(stringResource(Res.string.import_reading), style = typo().bodyMedium)
+                            Spacer(Modifier.height(12.dp))
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            } else {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    run.results.forEachIndexed { i, result ->
+                        if (i > 0) Spacer(Modifier.height(16.dp))
+                        Text(result.title, style = typo().titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        when (val outcome = result.outcome) {
+                            is PlaylistImportProgress.Done -> DoneDetails(outcome)
+
+                            is PlaylistImportProgress.Error -> {
+                                Text(
+                                    "${stringResource(Res.string.import_failed)}: ${outcome.message}",
+                                    style = typo().bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                if (outcome.needsSpotifyLogin) {
+                                    TextButton(onClick = onSpotifyLogin) {
+                                        Text(stringResource(Res.string.log_in_to_spotify), color = LocalContentColor.current)
+                                    }
+                                }
+                            }
+
+                            else -> {}
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (run.finished) {
+                val single = run.results.singleOrNull()?.outcome as? PlaylistImportProgress.Done
+                if (single != null) {
+                    TextButton(onClick = { onOpen(single.localPlaylistId) }) {
+                        Text(stringResource(Res.string.import_open_playlist), color = LocalContentColor.current)
+                    }
+                } else {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(Res.string.import_done_button), color = LocalContentColor.current)
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    stringResource(if (run.finished) Res.string.import_done_button else Res.string.cancel),
+                    color = LocalContentColor.current,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun DoneDetails(done: PlaylistImportProgress.Done) {
+    var showMissing by remember { mutableStateOf(false) }
+    Text(stringResource(Res.string.import_added, done.added.toString()), style = typo().bodyMedium)
+    done.partialOf?.let { total ->
+        Text(
+            stringResource(Res.string.import_partial, (done.added + done.unmatched.size).toString(), total.toString()),
+            style = typo().bodySmall,
+        )
+    }
+    if (done.unmatched.isNotEmpty()) {
+        Text(
+            stringResource(Res.string.import_not_found, done.unmatched.size.toString()),
+            style = typo().bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clickable { showMissing = !showMissing }.padding(vertical = 4.dp),
+        )
+        if (showMissing) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                done.unmatched.forEach { Text("• $it", style = typo().bodySmall) }
+            }
+        }
+    }
+}

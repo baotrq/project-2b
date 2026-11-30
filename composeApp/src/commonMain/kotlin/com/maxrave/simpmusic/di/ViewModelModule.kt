@@ -11,6 +11,7 @@ import com.maxrave.simpmusic.viewModel.BrowserLoginViewModel
 import com.maxrave.simpmusic.viewModel.CommentsViewModel
 import com.maxrave.simpmusic.viewModel.SoundCloudPlayerViewModel
 import com.maxrave.simpmusic.viewModel.HomeViewModel
+import com.maxrave.simpmusic.viewModel.ImportPlaylistViewModel
 import com.maxrave.simpmusic.viewModel.ImportViewModel
 import com.maxrave.simpmusic.viewModel.LibraryDynamicPlaylistViewModel
 import com.maxrave.simpmusic.viewModel.LibrarySidebarViewModel
@@ -107,6 +108,13 @@ val viewModelModule =
         }
         viewModel {
             ImportViewModel(
+                get(),
+            )
+        }
+        viewModel {
+            ImportPlaylistViewModel(
+                get(),
+                get(),
                 get(),
             )
         }

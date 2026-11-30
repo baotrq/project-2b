@@ -86,6 +86,8 @@ import com.maxrave.simpmusic.ui.icon.History
 import com.maxrave.simpmusic.ui.icon.Notifications
 import com.maxrave.simpmusic.ui.icon.PeopleAlt
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.navigation.destination.library.ImportPlaylistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.library.PlaylistsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.RecentlySongsDestination
@@ -151,12 +153,7 @@ fun LibraryScreen(
     val chartPlaylists by viewModel.chartPlaylists.collectAsStateWithLifecycle()
     val recentlyAdded by viewModel.recentlyAdded.collectAsStateWithLifecycle()
     val libraryOverview by viewModel.libraryOverview.collectAsStateWithLifecycle()
-    val cachedPreview by viewModel.cachedPreview.collectAsStateWithLifecycle()
-    // The player cache is no table to observe, so the Cached card is read again each time the
-    // screen is shown — coming back from the list after removing a song included.
-    if (getPlatform() == Platform.Android) {
-        LaunchedEffect(Unit) { viewModel.refreshCachedPreview() }
-    }
+    val playlistsPreview by viewModel.playlistsPreview.collectAsStateWithLifecycle()
 
     val selectionState = rememberSongSelectionState()
     val selectionViewModel: SongSelectionViewModel = koinViewModel()
@@ -186,12 +183,22 @@ fun LibraryScreen(
     val libraryTabRequest by sharedViewModel.libraryTabRequest.collectAsStateWithLifecycle()
     LaunchedEffect(libraryTabRequest) {
         libraryTabRequest?.let {
-            viewModel.setCurrentScreen(it)
+            if (it in PLAYLIST_PAGE_CHIPS) {
+                navController.navigate(PlaylistsDestination)
+            } else {
+                viewModel.setCurrentScreen(it)
+            }
             sharedViewModel.requestLibraryTab(null)
         }
     }
 
     LaunchedEffect(currentFilter) {
+        // The playlist chips moved to the Playlists page; a build upgraded while one was the saved
+        // chip would land here with no chip to match.
+        if (currentFilter in PLAYLIST_PAGE_CHIPS) {
+            viewModel.setCurrentScreen(LibraryChipType.YOUR_LIBRARY)
+            return@LaunchedEffect
+        }
         when (currentFilter) {
             LibraryChipType.YOUTUBE_MUSIC_PLAYLIST -> {
                 if (youTubePlaylist.data.isNullOrEmpty()) {
@@ -284,7 +291,9 @@ fun LibraryScreen(
                         state = state,
                     ) {
                         item {
-                            LibraryTilingBox(navController, libraryOverview, cachedPreview)
+                            LibraryTilingBox(navController, libraryOverview, playlistsPreview) {
+                                navController.navigate(PlaylistsDestination)
+                            }
                         }
 
                         // The reading is drawn from playback_event, so the card follows the same
@@ -438,6 +447,7 @@ fun LibraryScreen(
         CreateLocalPlaylistSheet(
             onDismiss = { showAddSheet = false },
             onCreate = viewModel::createPlaylist,
+            onImport = { navController.navigate(ImportPlaylistDestination()) },
         )
     }
     Column(
@@ -528,8 +538,9 @@ fun LibraryScreen(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             LibraryChipType.entries.forEach { type ->
-                // Mix for you left this row for a tab of its own.
-                if (type == LibraryChipType.YOUTUBE_MIX_FOR_YOU) {
+                // Mix for you left this row for a tab of its own, and both playlist chips for the
+                // Playlists page (the card in Your library).
+                if (type in PLAYLIST_PAGE_CHIPS || type == LibraryChipType.YOUTUBE_MIX_FOR_YOU) {
                     return@forEach
                 }
                 if (type == LibraryChipType.YOUTUBE_MUSIC_PLAYLIST && !loggedIn) {
@@ -611,3 +622,6 @@ fun LibraryScreen(
  * 48dp icon buttons) + 16 = 822dp — so this must follow if that row changes.
  */
 private val YOUR_LIBRARY_MAX_WIDTH = 842.dp
+
+/** The chips the Playlists page replaced. Their enum values stay so saved choices and old links still parse. */
+private val PLAYLIST_PAGE_CHIPS = setOf(LibraryChipType.LOCAL_PLAYLIST, LibraryChipType.YOUTUBE_MUSIC_PLAYLIST)
