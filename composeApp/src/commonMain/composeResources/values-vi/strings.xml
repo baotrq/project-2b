@@ -1265,7 +1265,7 @@
     <string name="new_playlist">Danh sách phát mới</string>
     <string name="import_playlist_description">Từ liên kết Spotify, YouTube Music hoặc tài khoản của bạn</string>
     <string name="playlists_yours">Danh sách phát của bạn</string>
-    <string name="playlists_origin_spotify">Từ Spotify</string>
+    <string name="playlists_origin_spotify">Spotify</string>
     <string name="playlists_origin_youtube">YouTube Music</string>
     <string name="playlists_origin_local">Nhạc Nhẽo</string>
     <string name="playlists_not_imported">Chưa nhập</string>

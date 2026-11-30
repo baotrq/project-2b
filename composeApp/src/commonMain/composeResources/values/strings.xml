@@ -1389,7 +1389,7 @@
     <string name="new_playlist">New playlist</string>
     <string name="import_playlist_description">From a Spotify or YouTube Music link, or your accounts</string>
     <string name="playlists_yours">Your playlists</string>
-    <string name="playlists_origin_spotify">From Spotify</string>
+    <string name="playlists_origin_spotify">Spotify</string>
     <string name="playlists_origin_youtube">YouTube Music</string>
     <string name="playlists_origin_local">Nhạc Nhẽo</string>
     <string name="playlists_not_imported">Not imported</string>

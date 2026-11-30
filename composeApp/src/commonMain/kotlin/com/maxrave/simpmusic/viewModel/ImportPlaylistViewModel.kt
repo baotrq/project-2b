@@ -1,6 +1,7 @@
 package com.maxrave.simpmusic.viewModel
 
 import org.koin.core.component.inject
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.SharingStarted
@@ -46,6 +47,8 @@ data class ImportPlaylistUiState(
     val youTubeLoggedIn: Boolean = false,
     val youTubeLibrary: List<ImportSource>? = null,
     val youTubeLoading: Boolean = false,
+    /** YouTube's own Liked Music cover, for its row; null until the account list is read. */
+    val youTubeLikedCover: String? = null,
     val selected: Set<String> = emptySet(),
 )
 
@@ -93,8 +96,8 @@ class ImportPlaylistViewModel(
     /** Every local playlist, newest first, labelled by where it came from; null until first read. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val localPlaylists: StateFlow<List<LibraryPlaylistRow>?> =
-        localPlaylistRepository
-            .observeAllLocalPlaylists()
+        // The import's origin record lands after the playlist row, so re-read on either.
+        combine(localPlaylistRepository.observeAllLocalPlaylists(), importRepository.importChanges()) { list, _ -> list }
             .mapLatest { list ->
                 list.sortedByDescending { it.inLibrary }.map { entity ->
                     val spotifyId = importRepository.spotifySourceOf(entity.id)
@@ -172,10 +175,10 @@ class ImportPlaylistViewModel(
         if (_uiState.value.youTubeLoading) return
         viewModelScope.launch {
             _uiState.update { it.copy(youTubeLoading = true) }
+            val account = runCatching { playlistRepository.getLibraryPlaylist().first() }.getOrNull().orEmpty()
+            val likedCover = account.firstOrNull { it.browseId.removePrefix("VL") == "LM" }?.thumbnails?.lastOrNull()?.url
             val list =
-                runCatching { playlistRepository.getLibraryPlaylist().first() }
-                    .getOrNull()
-                    .orEmpty()
+                account
                     .filter { it.playlistType() == PlaylistType.Type.YOUTUBE_PLAYLIST && !it.browseId.isRadioPlaylistId() }
                     // Liked Music goes to Favorites, not to a playlist.
                     .filter { it.browseId.removePrefix("VL") != "LM" }
@@ -189,7 +192,7 @@ class ImportPlaylistViewModel(
                             trackCount = it.itemCount.filter { c -> c.isDigit() }.toIntOrNull(),
                         )
                     }.distinctBy { it.key }
-            _uiState.update { it.copy(youTubeLibrary = list, youTubeLoading = false) }
+            _uiState.update { it.copy(youTubeLibrary = list, youTubeLoading = false, youTubeLikedCover = likedCover) }
         }
     }
 

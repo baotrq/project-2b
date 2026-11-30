@@ -153,7 +153,7 @@ fun PlaylistsScreen(
                     item(key = "yt_liked") {
                         // YouTube's own Liked Music: only what was liked there. It also feeds
                         // Favorites by itself, which the row says.
-                        FavoritesSyncRow(stringResource(Res.string.youtube_liked_music)) {
+                        FavoritesSyncRow(stringResource(Res.string.youtube_liked_music), state.youTubeLikedCover) {
                             navController.navigate(PlaylistDestination(YOUTUBE_LIKED_MUSIC_ID))
                         }
                     }
@@ -275,7 +275,7 @@ private fun LocalRow(
                 OriginTag(row.origin)
                 if (row.origin == PlaylistOrigin.SPOTIFY && row.sourceId == ImportSource.LIKED_SONGS) {
                     Spacer(Modifier.width(4.dp))
-                    Tag(stringResource(Res.string.liked_in_favorites), FAVORITES_RED)
+                    Tag(stringResource(Res.string.liked_in_favorites), MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.width(6.dp))
                 Text(
@@ -366,7 +366,7 @@ private fun NotImportedRow(
             Text(source.title, style = typo().titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             if (source.isLikedSongs) {
-                Text(stringResource(Res.string.liked_also_favorites), style = typo().labelSmall, color = FAVORITES_RED, maxLines = 1)
+                Text(stringResource(Res.string.liked_also_favorites), style = typo().labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 Spacer(Modifier.height(2.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -413,7 +413,7 @@ private fun Loading() {
     }
 }
 
-private val FAVORITES_RED = Color(0xFFE53935)
+
 
 /** YouTube Music's Liked Music playlist. */
 private const val YOUTUBE_LIKED_MUSIC_ID = "LM"

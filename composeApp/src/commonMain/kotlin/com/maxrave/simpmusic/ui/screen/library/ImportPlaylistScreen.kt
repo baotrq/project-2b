@@ -357,7 +357,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sourceSection(
                             Text(
                                 stringResource(Res.string.liked_also_favorites),
                                 style = typo().labelSmall,
-                                color = Color(0xFFE53935),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                             )
                         }
@@ -516,7 +516,7 @@ private fun DoneDetails(done: PlaylistImportProgress.Done) {
     var showMissing by remember { mutableStateOf(false) }
     Text(stringResource(Res.string.import_added, done.added.toString()), style = typo().bodyMedium)
     if (done.toFavorites) {
-        Text(stringResource(Res.string.liked_also_added_favorites), style = typo().bodySmall, color = Color(0xFFE53935))
+        Text(stringResource(Res.string.liked_also_added_favorites), style = typo().bodySmall)
     }
     done.partialOf?.let { total ->
         Text(
@@ -548,9 +548,9 @@ internal fun favoritesDestination() = LibraryDynamicPlaylistDestination(type = L
 @Composable
 internal fun FavoritesSyncRow(
     title: String,
+    cover: String?,
     onClick: () -> Unit,
 ) {
-    val red = Color(0xFFE53935)
     Row(
         Modifier
             .fillMaxWidth()
@@ -558,12 +558,8 @@ internal fun FavoritesSyncRow(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(red.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(SimpIcons.Favorite, contentDescription = null, tint = red, modifier = Modifier.size(28.dp))
-        }
+        // The service's own Liked cover, as the playlist looks there.
+        SourceArtwork(ImportSource(ImportService.YOUTUBE, "LM", title, thumbnail = cover ?: YOUTUBE_LIKED_COVER), size = 56)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -572,12 +568,12 @@ internal fun FavoritesSyncRow(
                 Text(
                     stringResource(Res.string.liked_in_favorites),
                     style = typo().labelSmall,
-                    color = red,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     modifier =
                         Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(red.copy(alpha = 0.14f))
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.14f))
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
@@ -586,3 +582,6 @@ internal fun FavoritesSyncRow(
         }
     }
 }
+
+/** YouTube Music's Liked Music cover, used until the account list has been read. */
+private const val YOUTUBE_LIKED_COVER = "https://www.gstatic.com/youtube/media/ytm/images/pbg/liked-songs-delhi-576.png"
