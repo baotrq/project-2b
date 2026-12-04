@@ -98,6 +98,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
@@ -164,6 +165,7 @@ import com.maxrave.simpmusic.ui.component.countryName
 import com.maxrave.simpmusic.ui.component.SettingGroup
 import com.maxrave.simpmusic.ui.component.SettingItem
 import com.maxrave.simpmusic.ui.component.SettingValueRow
+import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.Abc
 import com.maxrave.simpmusic.ui.icon.Album
 import com.maxrave.simpmusic.ui.icon.Animation
@@ -251,6 +253,7 @@ import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.viewModel.ImportViewModel
 import com.maxrave.simpmusic.viewModel.SettingAlertState
 import com.maxrave.simpmusic.viewModel.SettingBasicAlertState
+import com.maxrave.simpmusic.viewModel.AiModelsState
 import com.maxrave.simpmusic.viewModel.SettingsViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.mikepenz.aboutlibraries.entity.Library
@@ -318,7 +321,12 @@ import simpmusic.composeapp.generated.resources.legal_disclaimer
 import simpmusic.composeapp.generated.resources.lrc_red
 import simpmusic.composeapp.generated.resources.megalobiz
 import simpmusic.composeapp.generated.resources.youtube_music_lyrics
+import simpmusic.composeapp.generated.resources.ai_model_id
+import simpmusic.composeapp.generated.resources.ai_model_list_unavailable
+import simpmusic.composeapp.generated.resources.back_to_list
 import simpmusic.composeapp.generated.resources.cancel
+import simpmusic.composeapp.generated.resources.other_ai_model
+import simpmusic.composeapp.generated.resources.search_ai_models
 import simpmusic.composeapp.generated.resources.canvas_info
 import simpmusic.composeapp.generated.resources.car_mode
 import simpmusic.composeapp.generated.resources.car_mode_check_now
@@ -747,6 +755,7 @@ fun SettingScreen(
             }
         }
     }
+    var showAiModelPicker by rememberSaveable { mutableStateOf(false) }
     var showYouTubeAccountDialog by rememberSaveable {
         mutableStateOf(false)
     }
@@ -1738,6 +1747,12 @@ fun SettingScreen(
                         title = stringResource(Res.string.custom_ai_model_id),
                         subtitle = customModelId.ifEmpty { stringResource(Res.string.default_models) },
                         onClick = {
+                            if (aiProvider == DataStoreManager.AI_PROVIDER_GEMINI) {
+                                // Gemini lists its own models; the other providers keep the typed ID.
+                                viewModel.loadAiModels()
+                                showAiModelPicker = true
+                                return@SettingItem
+                            }
                             viewModel.setAlertData(
                                 SettingAlertState(
                                     title = runBlocking { getString(Res.string.custom_ai_model_id) },
@@ -3259,6 +3274,19 @@ fun SettingScreen(
             }
         }
     }
+    if (showAiModelPicker) {
+        val aiModels by viewModel.aiModels.collectAsStateWithLifecycle()
+        AiModelPickerDialog(
+            state = aiModels,
+            providerName = stringResource(Res.string.gemini),
+            currentModelId = customModelId,
+            onSet = {
+                viewModel.setCustomModelId(it)
+                showAiModelPicker = false
+            },
+            onDismiss = { showAiModelPicker = false },
+        )
+    }
     val alertData by viewModel.alertData.collectAsStateWithLifecycle()
     // Fork: pick-one and pick-several lists open as the Settings choice popup: a tap applies at once,
     // the popup stays, tapping outside closes it. Everything else stays the plain dialog below.
@@ -3762,3 +3790,126 @@ private val QUALITY_SHORT_LABELS = listOf("Low · 66 kbps", "Medium · 129 kbps"
 
 private fun qualityShortLabel(stored: String): String =
     QUALITY_SHORT_LABELS[QUALITY.items.indexOfFirst { it.toString() == QUALITY.normalize(stored) }]
+
+/**
+ * Picks the Gemini model from the provider's own `GET /models` list, searchable. "Other..." types an
+ * ID by hand, and so does a failed or empty list.
+ */
+@Composable
+private fun AiModelPickerDialog(
+    state: AiModelsState,
+    providerName: String,
+    currentModelId: String,
+    onSet: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var typing by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var selected by rememberSaveable { mutableStateOf(currentModelId) }
+    var typed by rememberSaveable { mutableStateOf(currentModelId) }
+    val models = (state as? AiModelsState.Loaded)?.models
+    val manual = typing || state is AiModelsState.Unavailable
+    val value = if (manual) typed else selected
+    SettingAlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(Res.string.custom_ai_model_id),
+                style = typo().titleSmall,
+            )
+        },
+        text = {
+            when {
+                state is AiModelsState.Loading -> {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp))
+                }
+
+                manual -> {
+                    Column {
+                        if (state is AiModelsState.Unavailable) {
+                            Text(
+                                text = stringResource(Res.string.ai_model_list_unavailable, providerName),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                        }
+                        Text(text = stringResource(Res.string.custom_model_id_messages))
+                        TextField(
+                            value = typed,
+                            onValueChange = { typed = it.trim() },
+                            label = { Text(text = stringResource(Res.string.ai_model_id)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        )
+                    }
+                }
+
+                models != null -> {
+                    val shown = remember(models, query) { models.filter { it.contains(query.trim(), ignoreCase = true) } }
+                    Column {
+                        TextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = { Text(text = stringResource(Res.string.search_ai_models)) },
+                            leadingIcon = { Icon(SimpIcons.Search, contentDescription = null) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        LazyColumn(
+                            Modifier
+                                .padding(vertical = 6.dp)
+                                .heightIn(0.dp, 400.dp),
+                        ) {
+                            items(shown, key = { it }) { model ->
+                                AiModelRow(text = model, selected = model == selected) { selected = model }
+                            }
+                            item(key = "other") {
+                                AiModelRow(text = stringResource(Res.string.other_ai_model), selected = false) {
+                                    typed = selected
+                                    typing = true
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSet(value) },
+                enabled = state !is AiModelsState.Loading && value.isNotEmpty() && ' ' !in value,
+            ) {
+                Text(text = stringResource(Res.string.set))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { if (typing) typing = false else onDismiss() }) {
+                Text(text = stringResource(if (typing) Res.string.back_to_list else Res.string.cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun AiModelRow(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .padding(vertical = 4.dp)
+            .clickable(onClick = onClick)
+            .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = text,
+            style = typo().bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
