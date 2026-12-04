@@ -1,6 +1,7 @@
 package com.maxrave.simpmusic.ui.component
 
 import com.maxrave.logger.Logger
+import com.sun.jna.Callback
 import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
 
@@ -64,4 +65,9 @@ internal object MacAppearance {
         runCatching { n.dispatchAsync.invokeVoid(arrayOf(n.mainQueue, null, work)) }
             .onFailure { Logger.w(TAG, "dispatch_async_f failed: $it") }
     }
+}
+
+/** `dispatch_function_t`. Top-level, like core/data's `DispatchWork`, so JNA can reach its method. */
+internal interface MacMainQueueWork : Callback {
+    fun invoke(context: Pointer?)
 }
