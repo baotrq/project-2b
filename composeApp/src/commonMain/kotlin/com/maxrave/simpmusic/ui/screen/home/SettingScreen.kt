@@ -20,7 +20,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -143,6 +142,7 @@ import com.maxrave.simpmusic.extension.bytesToMB
 import com.maxrave.simpmusic.extension.displayString
 import com.maxrave.simpmusic.extension.isTwoLetterCode
 import com.maxrave.simpmusic.extension.isValidProxyHost
+import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.playbacksync.PlaybackSyncSettingItems
 import com.maxrave.simpmusic.lyricsfix.CommunityLyricsFixesItem
@@ -163,6 +163,15 @@ import com.maxrave.simpmusic.ui.component.namedLanguageCodes
 import com.maxrave.simpmusic.ui.component.countryFlag
 import com.maxrave.simpmusic.ui.component.countryName
 import com.maxrave.simpmusic.ui.component.SettingGroup
+import com.maxrave.simpmusic.ui.component.LocalSettingSearch
+import com.maxrave.simpmusic.ui.component.SearchTextField
+import com.maxrave.simpmusic.ui.component.searchKey
+import com.maxrave.simpmusic.ui.component.settingShown
+import com.maxrave.simpmusic.ui.component.settingGroupBackground
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.Layout
+import simpmusic.composeapp.generated.resources.search_settings
+import simpmusic.composeapp.generated.resources.no_results_found
 import com.maxrave.simpmusic.ui.component.SettingItem
 import com.maxrave.simpmusic.ui.component.SettingValueRow
 import com.maxrave.simpmusic.ui.icon.Search
@@ -380,6 +389,8 @@ import simpmusic.composeapp.generated.resources.enable_animated_artwork
 import simpmusic.composeapp.generated.resources.enable_canvas
 import simpmusic.composeapp.generated.resources.enable_liquid_glass_effect
 import simpmusic.composeapp.generated.resources.enable_liquid_glass_effect_description
+import simpmusic.composeapp.generated.resources.scroll_long_text
+import simpmusic.composeapp.generated.resources.scroll_long_text_description
 import simpmusic.composeapp.generated.resources.enable_rich_presence
 import simpmusic.composeapp.generated.resources.enable_scrobbling
 import simpmusic.composeapp.generated.resources.enable_sponsor_block
@@ -705,6 +716,7 @@ fun SettingScreen(
     val autoBackupMaxFiles by viewModel.autoBackupMaxFiles.collectAsStateWithLifecycle()
     val autoBackupLastTime by viewModel.autoBackupLastTime.collectAsStateWithLifecycle()
     val enableLiquidGlass by viewModel.enableLiquidGlass.collectAsStateWithLifecycle()
+    val scrollLongText by viewModel.titleMarquee.collectAsStateWithLifecycle()
     val themeMode by sharedViewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
     val nowPlayingStyle by sharedViewModel.getNowPlayingStyle().collectAsStateWithLifecycle(DataStoreManager.NOW_PLAYING_STYLE_SPOTIFY)
     val lyricsStyle by sharedViewModel.getLyricsStyle().collectAsStateWithLifecycle(DataStoreManager.LYRICS_STYLE_CLASSIC)
@@ -784,10 +796,21 @@ fun SettingScreen(
     val twoPane = LocalDesktopShell.current
     var openPage by rememberSaveable { mutableStateOf<String?>(null) }
     val page = openPage?.let { SettingPage.valueOf(it) } ?: if (twoPane) SettingPage.APPEARANCE else null
+    // What is typed in the search field. Every row and group filters itself against it through
+    // LocalSettingSearch; while it is not empty a results view replaces the page / category list.
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val searchText = remember(searchQuery) { searchKey(searchQuery.trim()) }
+    val searching = searchText.isNotEmpty()
     val goBack: () -> Unit = {
-        if (page != null && (!twoPane || page.parent != null)) openPage = page.parent?.name else navController.navigateUp()
+        if (searchQuery.isNotEmpty()) {
+            searchQuery = ""
+        } else if (page != null && (!twoPane || page.parent != null)) {
+            openPage = page.parent?.name
+        } else {
+            navController.navigateUp()
+        }
     }
-    PlatformBackHandler(enabled = page != null && (!twoPane || page.parent != null)) { goBack() }
+    PlatformBackHandler(enabled = searchQuery.isNotEmpty() || (page != null && (!twoPane || page.parent != null))) { goBack() }
     // One scroll position per page, kept while Settings is open: Back lands where the user left,
     // and a page sliding out keeps its own position instead of jumping to the top mid-slide.
     val scrollStates = remember { mutableMapOf<SettingPage?, ScrollState>() }
@@ -968,6 +991,13 @@ fun SettingScreen(
                         smallSubtitle = true,
                         switch = (enableLiquidGlass to { viewModel.setEnableLiquidGlass(it) }),
                     )
+                    SettingItem(
+                        icon = SimpIcons.Subtitles,
+                        title = stringResource(Res.string.scroll_long_text),
+                        subtitle = stringResource(Res.string.scroll_long_text_description),
+                        smallSubtitle = true,
+                        switch = (scrollLongText to { viewModel.setTitleMarquee(it) }),
+                    )
                 }
             }
             SettingPage.AUDIO_PLAYBACK -> {
@@ -1136,7 +1166,10 @@ fun SettingScreen(
                             // and the stored bands survive the switch, so turning it back on returns to
                             // the shape the user built rather than to flat.
                             AnimatedVisibility(visible = equalizerEnabled) {
-                                EqualizerSection()
+                                // A panel has no text of its own to search: it follows its row.
+                                if (settingShown(stringResource(Res.string.equalizer), stringResource(Res.string.equalizer_description))) {
+                                    EqualizerSection()
+                                }
                             }
                         }
                     }
@@ -1154,7 +1187,9 @@ fun SettingScreen(
                     // Only while on, like the curve — and the three values survive the switch, so
                     // turning it back on returns to the echo the user dialled in.
                     AnimatedVisibility(visible = delayEnabled) {
-                        DelaySection()
+                        if (settingShown(stringResource(Res.string.audio_delay), stringResource(Res.string.audio_delay_description))) {
+                            DelaySection()
+                        }
                     }
                     SettingItem(
                         icon = SimpIcons.SurroundSound,
@@ -1165,7 +1200,9 @@ fun SettingScreen(
                     )
                     // Same again: the room and the wet level outlive the switch.
                     AnimatedVisibility(visible = reverbEnabled) {
-                        ReverbSection()
+                        if (settingShown(stringResource(Res.string.audio_reverb), stringResource(Res.string.audio_reverb_description))) {
+                            ReverbSection()
+                        }
                     }
                     SettingItem(
                         icon = SimpIcons.Headphones,
@@ -1182,7 +1219,9 @@ fun SettingScreen(
                         isEnable = !castState.isRemote && (eightDAvailable || eightDEnabled),
                     )
                     AnimatedVisibility(visible = eightDEnabled && eightDAvailable && !castState.isRemote) {
-                        EightDSection()
+                        if (settingShown(stringResource(Res.string.audio_eight_d), stringResource(Res.string.audio_eight_d_description))) {
+                            EightDSection()
+                        }
                     }
                     SettingItem(
                         icon = SimpIcons.Save,
@@ -1666,7 +1705,8 @@ fun SettingScreen(
                 }
             }
             SettingPage.AI_TRANSLATION -> {
-                AiKeyGuide(aiProvider)
+                // The guide is prose, not a row: it stays out of search results.
+                if (LocalSettingSearch.current.isEmpty()) AiKeyGuide(aiProvider)
                 SettingGroup(title = stringResource(Res.string.ai)) {
                     SettingItem(
                         icon = SimpIcons.AutoAwesome,
@@ -2892,7 +2932,8 @@ fun SettingScreen(
                 }
                 disclaimer?.let {
                     SettingGroup(title = stringResource(Res.string.legal_disclaimer)) {
-                        Markdown(
+                        // Only while its group matches (or nothing is typed): the text is not a row.
+                        if (settingShown(stringResource(Res.string.legal_disclaimer))) Markdown(
                             it,
                             typography =
                                 markdownTypography(
@@ -2974,6 +3015,56 @@ fun SettingScreen(
             }
         }
     }
+    val searchField: @Composable () -> Unit = {
+        SearchTextField(
+            query = searchQuery,
+            onQueryChange = { searchQuery = it },
+            placeholder = stringResource(Res.string.search_settings),
+            shape = RoundedCornerShape(14.dp),
+            containerColor = settingGroupBackground(),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        )
+    }
+    val openFromSearch: (SettingPage) -> Unit = {
+        searchQuery = ""
+        openPage = it.name
+    }
+    // Every page's rows, each filtering itself against the query; a page left with none collapses,
+    // and the "no results" line is placed only when the whole list measured 0 tall.
+    val searchResults: @Composable () -> Unit = {
+        val noResults = stringResource(Res.string.no_results_found)
+        CompositionLocalProvider(LocalSettingSearch provides searchText) {
+            Layout(
+                contents =
+                    listOf(
+                        {
+                            Column(Modifier.fillMaxWidth()) {
+                                SettingPage.entries
+                                    .filter { it != SettingPage.PLAYER_STYLE && it != SettingPage.LYRICS_STYLE }
+                                    .forEach { result ->
+                                        key(result) {
+                                            SettingSearchPage(result.title(), onOpen = { openFromSearch(result) }) {
+                                                Column { pageContent(result) }
+                                            }
+                                        }
+                                    }
+                            }
+                        },
+                        { Text(noResults, style = typo().bodyMedium, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp, horizontal = 16.dp)) },
+                    ),
+                modifier = Modifier.fillMaxWidth(),
+            ) { (results, empty), constraints ->
+                val loose = constraints.copy(minWidth = 0, minHeight = 0)
+                val list = results.map { it.measure(loose) }
+                val listHeight = list.sumOf { it.height }
+                val none = if (listHeight == 0) empty.map { it.measure(constraints.copy(minHeight = 0)) } else emptyList()
+                layout(constraints.maxWidth, listHeight + none.sumOf { it.height }) {
+                    list.forEach { it.placeRelative(0, 0) }
+                    none.forEach { it.placeRelative(0, 0) }
+                }
+            }
+        }
+    }
     if (twoPane) {
         Row(Modifier.fillMaxSize().padding(innerPadding)) {
             Column(
@@ -2989,7 +3080,8 @@ fun SettingScreen(
                     windowInsets = WindowInsets(0),
                     largeTitle = true,
                 )
-                SettingHome(selected = page?.parent ?: page, showDonate = !personalToolsShown, onOpen = { openPage = it.name })
+                searchField()
+                SettingHome(selected = page?.parent ?: page, showDonate = !personalToolsShown, onOpen = openFromSearch)
             }
             AnimatedContent(
                 targetState = page,
@@ -3002,7 +3094,9 @@ fun SettingScreen(
                         .verticalScroll(scrollOf(shown))
                         .padding(horizontal = listSidePadding),
                 ) {
-                    if (shown != null) {
+                    if (searching) {
+                        searchResults()
+                    } else if (shown != null) {
                         SettingTopBar(
                             title = shown.title(),
                             onBack = goBack,
@@ -3048,7 +3142,16 @@ fun SettingScreen(
                                 layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
                             },
                 )
-                if (shown == null) SettingHome(selected = null, showDonate = !personalToolsShown, onOpen = { openPage = it.name }) else pageContent(shown)
+                if (shown == null) {
+                    searchField()
+                    if (searching) {
+                        searchResults()
+                    } else {
+                        SettingHome(selected = null, showDonate = !personalToolsShown, onOpen = { openPage = it.name })
+                    }
+                } else {
+                    pageContent(shown)
+                }
                 EndOfPage()
             }
         }
@@ -3450,7 +3553,7 @@ fun SettingScreen(
                                         Modifier
                                             .fillMaxWidth()
                                             .wrapContentHeight(align = Alignment.CenterVertically)
-                                            .basicMarquee(
+                                            .titleMarquee(
                                                 iterations = Int.MAX_VALUE,
                                                 animationMode = MarqueeAnimationMode.Immediately,
                                             ).focusable(),

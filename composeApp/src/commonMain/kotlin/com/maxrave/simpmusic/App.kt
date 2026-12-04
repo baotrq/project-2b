@@ -84,6 +84,7 @@ import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberDesktopModeScale
 import com.maxrave.simpmusic.extension.copy
+import com.maxrave.simpmusic.extension.rememberTitleMarqueeSetting
 import com.maxrave.simpmusic.playbacksync.SettingsSync
 import com.maxrave.simpmusic.ui.component.AppBottomNavigationBar
 import com.maxrave.simpmusic.ui.component.AppNavigationRail
@@ -592,10 +593,12 @@ fun App(
     // bottom bar. Bar phones never get here: they stay in portrait (applyPhoneOrientationLock).
     val useNavigationRail = isTablet
 
+    val titleMarquee by rememberTitleMarqueeSetting()
     AppTheme(
         themeMode = themeMode,
         // The setting governs Desktop too, the same as Android: off, every glass surface draws flat.
         liquidGlassEnabled = isLiquidGlassEnabled == TRUE,
+        titleMarquee = titleMarquee,
         desktopShell = isDesktopShell,
     ) {
         if (!isOfficialBuild) {

@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.maxrave.domain.manager.DataStoreManager
@@ -203,6 +204,51 @@ internal fun SettingHome(
     if (showDonateQr) DonateQrDialog(onDismiss = { showDonateQr = false })
     SettingGroup(title = null) {
         SettingCategoryRow(SettingPage.DEVELOPER, SimpIcons.LogoDev, Res.string.settings_developer_summary, selected, onOpen)
+    }
+}
+
+/**
+ * One page's rows inside the Settings search results: a header with the page's name that opens the
+ * page when tapped, then [content] (the page's own groups, already filtering through
+ * LocalSettingSearch). A page none of whose rows match measures 0 tall, header included, so it
+ * leaves no trace in the same frame.
+ */
+@Composable
+internal fun SettingSearchPage(
+    title: String,
+    onOpen: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Layout(
+        contents =
+            listOf(
+                {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 16.dp, end = 16.dp, top = 24.dp),
+                    ) {
+                        Text(title, style = typo().titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                        Icon(
+                            SimpIcons.ArrowForwardIos,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                },
+                { Column(Modifier.fillMaxWidth(), content = { content() }) },
+            ),
+        modifier = Modifier.fillMaxWidth(),
+    ) { (headers, bodies), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val body = bodies.map { it.measure(loose) }
+        if (body.all { it.height == 0 }) return@Layout layout(constraints.maxWidth, 0) {}
+        val header = headers.map { it.measure(loose) }
+        val headerHeight = header.sumOf { it.height }
+        layout(constraints.maxWidth, headerHeight + body.sumOf { it.height }) {
+            header.forEach { it.placeRelative(0, 0) }
+            body.forEach { it.placeRelative(0, headerHeight) }
+        }
     }
 }
 

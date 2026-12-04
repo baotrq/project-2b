@@ -1251,6 +1251,7 @@
     <string name="recognize_mic_needed">Microphone access needed</string>
     <string name="recognize_mic_hint">SimpMusic listens for a few seconds to find the song playing near you</string>
     <string name="recognize_allow_mic">Allow microphone</string>
+    <string name="search_settings">Search settings</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_summary">Language, theme, player and lyrics style</string>
     <string name="settings_audio_playback">Audio &amp; playback</string>
@@ -1408,4 +1409,6 @@
     <string name="spotify_liked_songs">Liked Songs</string>
     <string name="liked_also_favorites">Also goes to Favorites</string>
     <string name="liked_also_added_favorites">Also added to Favorites, and new Spotify likes will follow automatically</string>
+    <string name="scroll_long_text">Scroll long text</string>
+    <string name="scroll_long_text_description">Titles and names too long for their row scroll across it. Turn off to keep them still</string>
 </resources>

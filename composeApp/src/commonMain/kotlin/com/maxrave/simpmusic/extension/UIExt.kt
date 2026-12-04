@@ -10,7 +10,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.MarqueeAnimationMode
+import androidx.compose.foundation.MarqueeDefaults
+import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableDefaults
@@ -34,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -76,13 +81,17 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.kmpalette.palette.graphics.Palette
 import com.maxrave.domain.data.model.ui.ScreenSizeInfo
+import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.theme.LocalAppColors
+import com.maxrave.simpmusic.ui.theme.LocalTitleMarquee
+import com.maxrave.simpmusic.viewModel.TITLE_MARQUEE_KEY
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.materials.HazeMaterials
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -94,6 +103,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import org.koin.compose.koinInject
 
 fun Modifier.shimmer(): Modifier =
     composed {
@@ -153,6 +163,37 @@ fun LazyListState.visibilityPercent(info: LazyListItemInfo): Float {
 }
 
 fun Modifier.greyScale() = this.then(GreyScaleModifier())
+
+/**
+ * [basicMarquee] that obeys the "Scroll long text" setting ([LocalTitleMarquee]): with it off the
+ * text stays put and is cut at its edge. Same parameters and defaults as [basicMarquee], so
+ * every call site swaps the name and nothing else. `composed` so it works wherever a Modifier is
+ * built, composable scope or not. When on it is still basicMarquee, so the Desktop frame governor's
+ * InfiniteAnimationPolicy keeps pacing it.
+ */
+fun Modifier.titleMarquee(
+    iterations: Int = MarqueeDefaults.Iterations,
+    animationMode: MarqueeAnimationMode = MarqueeAnimationMode.Immediately,
+    repeatDelayMillis: Int = MarqueeDefaults.RepeatDelayMillis,
+    initialDelayMillis: Int = if (animationMode == MarqueeAnimationMode.Immediately) repeatDelayMillis else 0,
+    spacing: MarqueeSpacing = MarqueeDefaults.Spacing,
+    velocity: Dp = MarqueeDefaults.Velocity,
+): Modifier =
+    composed {
+        if (LocalTitleMarquee.current) {
+            Modifier.basicMarquee(iterations, animationMode, repeatDelayMillis, initialDelayMillis, spacing, velocity)
+        } else {
+            Modifier
+        }
+    }
+
+/** The "Scroll long text" setting as state, for hosts outside the settings screen (App's AppTheme call, the Desktop mini player window). */
+@Composable
+fun rememberTitleMarqueeSetting(): State<Boolean> {
+    val dataStoreManager = koinInject<DataStoreManager>()
+    val flow = remember(dataStoreManager) { dataStoreManager.getString(TITLE_MARQUEE_KEY).map { it != DataStoreManager.FALSE } }
+    return flow.collectAsState(true)
+}
 
 /**
  * [colors] as gradient stops eased with smoothstep, the way [smoothScrimBrush] eases a scrim. Handed

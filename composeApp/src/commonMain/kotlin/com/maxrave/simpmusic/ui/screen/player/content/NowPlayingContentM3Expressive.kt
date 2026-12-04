@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.player.content
 
+import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.ui.screen.player.content.nhacnheo.AppleMusicAnimatedArtworkPage
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -19,7 +20,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -393,7 +393,7 @@ private fun NowPlayingM3ExpressiveLayout(
                                 Modifier
                                     .fillMaxWidth()
                                     .wrapContentHeight(align = Alignment.CenterVertically)
-                                    .basicMarquee(
+                                    .titleMarquee(
                                         iterations = Int.MAX_VALUE,
                                         animationMode = MarqueeAnimationMode.Immediately,
                                     ).focusable(),
@@ -502,7 +502,7 @@ private fun NowPlayingM3ExpressiveLayout(
                                         Modifier
                                             .fillMaxWidth()
                                             .padding(horizontal = 20.dp)
-                                            .basicMarquee(
+                                            .titleMarquee(
                                                 iterations = Int.MAX_VALUE,
                                                 animationMode = MarqueeAnimationMode.Immediately,
                                             ).focusable(),
@@ -618,7 +618,7 @@ private fun NowPlayingM3ExpressiveLayout(
                                                                 .fillMaxWidth()
                                                                 .padding(horizontal = 20.dp)
                                                                 .padding(bottom = 4.dp)
-                                                                .basicMarquee(
+                                                                .titleMarquee(
                                                                     iterations = Int.MAX_VALUE,
                                                                     animationMode = MarqueeAnimationMode.Immediately,
                                                                 ).focusable(),
@@ -642,7 +642,7 @@ private fun NowPlayingM3ExpressiveLayout(
                                                                     .fillMaxWidth()
                                                                     .padding(horizontal = 20.dp)
                                                                     .padding(bottom = 8.dp)
-                                                                    .basicMarquee(
+                                                                    .titleMarquee(
                                                                         iterations = Int.MAX_VALUE,
                                                                         animationMode = MarqueeAnimationMode.Immediately,
                                                                     ).focusable(),
@@ -735,7 +735,7 @@ internal fun ExpressiveTrackInfoRow(
                     Modifier
                         .fillMaxWidth()
                         .wrapContentHeight(align = Alignment.CenterVertically)
-                        .basicMarquee(
+                        .titleMarquee(
                             iterations = Int.MAX_VALUE,
                             animationMode = MarqueeAnimationMode.Immediately,
                         ).focusable(),
@@ -762,7 +762,7 @@ internal fun ExpressiveTrackInfoRow(
                         Modifier
                             .weight(1f)
                             .wrapContentHeight(align = Alignment.CenterVertically)
-                            .basicMarquee(
+                            .titleMarquee(
                                 iterations = Int.MAX_VALUE,
                                 animationMode = MarqueeAnimationMode.Immediately,
                             ).focusable()

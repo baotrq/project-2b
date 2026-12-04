@@ -1143,6 +1143,7 @@
     <string name="recognize_mic_needed">Cần quyền truy cập micro</string>
     <string name="recognize_mic_hint">SimpMusic sẽ nghe vài giây để tìm bài đang phát gần bạn</string>
     <string name="recognize_allow_mic">Cho phép micro</string>
+    <string name="search_settings">Tìm trong cài đặt</string>
     <string name="settings_appearance">Giao diện</string>
     <string name="settings_appearance_summary">Ngôn ngữ, chủ đề, kiểu trình phát và lời</string>
     <string name="settings_audio_playback">Âm thanh &amp; phát nhạc</string>
@@ -1284,4 +1285,6 @@
     <string name="spotify_liked_songs">Bài hát đã thích</string>
     <string name="liked_also_favorites">Cũng được thêm vào Yêu thích</string>
     <string name="liked_also_added_favorites">Cũng đã thêm vào Yêu thích; bài bạn thích mới trên Spotify sẽ tự được thêm</string>
+    <string name="scroll_long_text">Cuộn văn bản dài</string>
+    <string name="scroll_long_text_description">Tiêu đề và tên quá dài sẽ chạy ngang qua dòng. Tắt để giữ nguyên, chỉ cắt ở mép</string>
 </resources>

@@ -69,6 +69,13 @@ val LocalIsDarkTheme = staticCompositionLocalOf { true }
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { true }
 
 /**
+ * Whether long text may scroll ([com.maxrave.simpmusic.extension.titleMarquee]). Provided by
+ * [AppTheme] from the "Scroll long text" setting, and by the Desktop mini player window, which sits
+ * outside it; true elsewhere, which is today's behaviour.
+ */
+val LocalTitleMarquee = staticCompositionLocalOf { true }
+
+/**
  * Fork: whether this window draws the Windows layout (sidebar, content panel, capsule, player panel).
  * Layout decisions read this; anything really about the platform still asks getPlatform(). An
  * unfolding phone can change it while running, so it is not static. Outside [AppTheme] it answers
@@ -118,6 +125,7 @@ private fun ColorScheme.withNeutralLightSurfaces(): ColorScheme =
 fun AppTheme(
     themeMode: String = DataStoreManager.THEME_MODE_DARK,
     liquidGlassEnabled: Boolean = true,
+    titleMarquee: Boolean = true,
     desktopShell: Boolean = getPlatform() == Platform.Desktop,
     content:
         @Composable()
@@ -158,6 +166,7 @@ fun AppTheme(
                 LocalIsDarkTheme provides isDark,
                 LocalForcedDarkColorScheme provides forcedDarkScheme,
                 LocalLiquidGlassEnabled provides liquidGlassEnabled,
+                LocalTitleMarquee provides titleMarquee,
                 content = content,
             )
         },
