@@ -47,8 +47,19 @@ class BrowserLoginViewModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                val site = error.stackTrace.firstOrNull { it.className.startsWith("com.maxrave.data.browserlogin.") }
-                val location = site?.let { "${it.className}.${it.methodName}:${it.lineNumber}" } ?: "unknown"
+                // "at pkg.Class.method(File.kt:12)" -> "pkg.Class.method:12"; stackTrace itself is JVM only.
+                val site =
+                    error
+                        .stackTraceToString()
+                        .lineSequence()
+                        .map { it.trim() }
+                        .firstOrNull { it.startsWith("at com.maxrave.data.browserlogin.") }
+                val location =
+                    site?.let {
+                        val method = it.removePrefix("at ").substringBefore('(')
+                        val line = it.substringAfter('(', "").substringBefore(')').substringAfterLast(':', "")
+                        "$method:$line"
+                    } ?: "unknown"
                 // Never pass the throwable/message: native file errors can contain private paths.
                 log("Browser discovery failed: ${error::class.simpleName} at $location", LogLevel.WARN)
                 _state.value = _state.value.copy(loading = false, error = BrowserLoginFailure.INVALID_DATA)

@@ -2,11 +2,13 @@ package com.maxrave.simpmusic.utils
 
 import com.maxrave.domain.data.model.metadata.Line
 import com.maxrave.domain.data.model.metadata.Lyrics
+import com.maxrave.simpmusic.extension.moveReplacing
+import com.maxrave.simpmusic.extension.userHomeDir
 import com.maxrave.simpmusic.viewModel.getFileDir
 import kotlinx.serialization.json.Json
-import java.io.File
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
+import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toPath
 
 /**
  * Lyrics the user timed themselves with tap-along, one JSON file per song. They win over every
@@ -16,15 +18,19 @@ import java.nio.file.StandardCopyOption
 object CustomLyrics {
     private val json = Json { ignoreUnknownKeys = true }
 
-    private val dir: File
-        get() = File(getFileDir().ifEmpty { File(System.getProperty("user.home"), ".simpmusic").path }, "custom_lyrics")
+    private val fs get() = FileSystem.SYSTEM
 
-    private fun file(videoId: String) = File(dir, "$videoId.json")
+    private val dir: Path
+        get() = getFileDir().ifEmpty { "${userHomeDir()}/.simpmusic" }.toPath() / "custom_lyrics"
 
-    fun exists(videoId: String): Boolean = file(videoId).isFile
+    private fun file(videoId: String): Path = dir / "$videoId.json"
+
+    private fun Path.isFile(): Boolean = fs.metadataOrNull(this)?.isRegularFile == true
+
+    fun exists(videoId: String): Boolean = file(videoId).isFile()
 
     fun load(videoId: String): Lyrics? =
-        runCatching { json.decodeFromString<Lyrics>(file(videoId).readText()) }.getOrNull()
+        runCatching { json.decodeFromString<Lyrics>(fs.read(file(videoId)) { readUtf8() }) }.getOrNull()
 
     /** [lines] are (start time in ms, text) in the order they are sung; untimed lyrics pass 0 and [timed] false. */
     fun save(
@@ -44,25 +50,24 @@ object CustomLyrics {
         videoId: String,
         lyrics: Lyrics,
     ) {
-        dir.mkdirs()
+        fs.createDirectories(dir)
         backup(videoId)
         // Write then rename, so a crash mid-write never leaves a half file that loads as nothing.
-        val tmp = File(dir, "$videoId.json.tmp")
-        tmp.writeText(json.encodeToString(lyrics))
-        Files.move(tmp.toPath(), file(videoId).toPath(), StandardCopyOption.REPLACE_EXISTING)
+        val tmp = dir / "$videoId.json.tmp"
+        fs.write(tmp) { writeUtf8(json.encodeToString(lyrics)) }
+        moveReplacing(tmp, file(videoId))
     }
 
     fun delete(videoId: String) {
         backup(videoId)
-        file(videoId).delete()
+        // File.delete() reported failure by returning false; keep it silent.
+        runCatching { fs.delete(file(videoId)) }
     }
 
     /** Keeps the previous copy as <id>.json.bak before it is replaced or removed, so a bad sync can be undone by hand. */
     private fun backup(videoId: String) {
         val current = file(videoId)
-        if (!current.isFile) return
-        runCatching {
-            Files.copy(current.toPath(), File(dir, "$videoId.json.bak").toPath(), StandardCopyOption.REPLACE_EXISTING)
-        }
+        if (!current.isFile()) return
+        runCatching { fs.copy(current, dir / "$videoId.json.bak") }
     }
 }

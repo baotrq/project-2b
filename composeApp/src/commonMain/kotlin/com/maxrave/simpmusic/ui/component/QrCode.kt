@@ -12,10 +12,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
-import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
 /** Dark modules on white whatever the theme: scanners expect that polarity. */
 @Composable
@@ -23,16 +19,8 @@ internal fun QrCode(
     text: String,
     modifier: Modifier = Modifier,
 ) {
-    val matrix =
-        remember(text) {
-            QRCodeWriter().encode(
-                text,
-                BarcodeFormat.QR_CODE,
-                0,
-                0,
-                mapOf(EncodeHintType.MARGIN to 2, EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M),
-            )
-        }
+    // Null where no QR encoder exists (iOS for now): nothing is drawn.
+    val matrix = remember(text) { encodeQr(text) } ?: return
     Canvas(
         modifier
             .clip(RoundedCornerShape(12.dp))
@@ -48,3 +36,18 @@ internal fun QrCode(
         }
     }
 }
+
+/** The dark modules of a QR code, row by row. */
+internal class QrMatrix(
+    val width: Int,
+    val height: Int,
+    private val modules: BooleanArray,
+) {
+    operator fun get(
+        x: Int,
+        y: Int,
+    ): Boolean = modules[y * width + x]
+}
+
+/** Encodes [text] (error correction M, 2-module margin), or null when this platform cannot. */
+internal expect fun encodeQr(text: String): QrMatrix?

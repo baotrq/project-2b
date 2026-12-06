@@ -24,6 +24,7 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +42,7 @@ import kotlinx.serialization.json.Json
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import kotlin.random.Random
+import kotlin.time.Clock
 
 private const val TAG = "PlaybackSync"
 
@@ -257,7 +259,7 @@ object PlaybackSync : KoinComponent {
             PlaybackSnapshot(
                 deviceId = deviceId(),
                 deviceName = deviceName(),
-                savedAt = System.currentTimeMillis(),
+                savedAt = Clock.System.now().toEpochMilliseconds(),
                 tracks = tracks,
                 index = windowIndex,
                 positionMs = handler.getProgress().coerceAtLeast(0L),

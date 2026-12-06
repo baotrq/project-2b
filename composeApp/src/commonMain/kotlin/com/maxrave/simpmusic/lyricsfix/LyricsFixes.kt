@@ -16,10 +16,13 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.update
 import kotlin.random.Random
 
 private const val TAG = "LyricsFixes"
@@ -30,6 +33,7 @@ private const val TAG = "LyricsFixes"
  * song, that it should show none, or carries lyrics a user made. Anyone can suggest one; it reaches
  * other installs only after the owner approves it. Devices holding the admin key publish at once.
  */
+@OptIn(ExperimentalAtomicApi::class)
 object LyricsFixes {
     private const val BASE = "https://nhacnheo.pages.dev/lyrics"
     private const val FETCH_TIMEOUT_MS = 2_500L
@@ -74,10 +78,11 @@ object LyricsFixes {
         val fix: Fix?,
     )
 
-    private val cache = ConcurrentHashMap<String, Cached>()
+    // Copy on write: a few hundred entries at most, and no JVM-only map to guard.
+    private val cache = AtomicReference<Map<String, Cached>>(emptyMap())
 
     fun forget(videoId: String) {
-        cache.remove(videoId)
+        cache.update { it - videoId }
     }
 
     suspend fun enabled(dataStore: DataStoreManager): Boolean = dataStore.getString(KEY_ENABLED).first() != DataStoreManager.FALSE
@@ -92,7 +97,7 @@ object LyricsFixes {
         dataStore: DataStoreManager,
     ): Fix? {
         if (!enabled(dataStore)) return null
-        cache[videoId]?.let { return it.fix }
+        cache.load()[videoId]?.let { return it.fix }
         val response =
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -106,7 +111,7 @@ object LyricsFixes {
                 response.status.value == 404 -> null
                 else -> return null
             }
-        cache[videoId] = Cached(fix)
+        cache.update { it + (videoId to Cached(fix)) }
         if (fix != null) Logger.i(TAG, "Community fix for $videoId: ${fix.kind} ${fix.source.orEmpty()}")
         return fix
     }
