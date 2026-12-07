@@ -221,3 +221,7 @@ sentry {
     }
     telemetry.set(false)
 }
+
+// Fork: nothing is ever uploaded to upstream's Sentry project. The plugin (6.24.0) runs its upload
+// tasks even with autoUploadProguardMapping off, and its sentry-cli call fails on a path with a space.
+tasks.matching { it.name.startsWith("uploadSentry") }.configureEach { enabled = false }
