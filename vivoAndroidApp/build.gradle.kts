@@ -207,8 +207,10 @@ sentry {
             }
         authToken.set(token ?: "")
         includeProguardMapping.set(true)
-        // Pull requests from forks get no secrets: build without uploading instead of failing on a 401.
-        autoUploadProguardMapping.set(!token.isNullOrBlank())
+        // Fork: as in androidApp, never upload mappings to upstream's Sentry project, and skip the
+        // tracing transform (no SENTRY_DSN is set, so nothing is reported).
+        autoUploadProguardMapping.set(false)
+        tracingInstrumentation.enabled.set(false)
     } else {
         includeProguardMapping.set(false)
         autoUploadProguardMapping.set(false)
