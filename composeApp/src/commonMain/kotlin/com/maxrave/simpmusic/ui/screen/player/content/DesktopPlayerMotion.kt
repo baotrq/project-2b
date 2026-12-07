@@ -28,7 +28,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import androidx.compose.runtime.CompositionLocalProvider
+import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
+import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.ui.component.DESKTOP_STRIP_NARROW_WIDTH
@@ -122,7 +125,11 @@ internal fun DesktopPlayerLayers(
     val showPage by remember { derivedStateOf { motion.target == DESKTOP_PLAYER_FULL || motion.position.value > DESKTOP_PLAYER_PANEL } }
     val showPanel by remember { derivedStateOf { motion.target != DESKTOP_PLAYER_FULL || motion.position.value < DESKTOP_PLAYER_FULL } }
     val backdrop = rememberBackdrop(Color.Black)
-    val glass = LocalLiquidGlassEnabled.current
+    // The full-size page's own glass (its > button, the lyrics' glass) draws flat on Android. On an
+    // Honor Magic Pad 2 held sideways, the page's glass together with the capsule's glass and its
+    // brightness sampling made the status bar strip flicker with old player pixels every other frame,
+    // playing or paused. Turning off any one of the three stopped it; this one costs the least.
+    val pageGlass = LocalLiquidGlassEnabled.current && getPlatform() != Platform.Android
 
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -159,7 +166,7 @@ internal fun DesktopPlayerLayers(
                     modifier =
                         Modifier
                             .pinnedToEnd { windowWidth -> windowWidth - FULL_PAGE_LEFT.roundToPx() - CARD_MARGIN.roundToPx() }
-                            .then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier),
+                            .then(if (pageGlass) Modifier.layerBackdrop(backdrop) else Modifier),
                 )
                 Box(
                     modifier =
@@ -169,7 +176,9 @@ internal fun DesktopPlayerLayers(
                                 alpha = ((motion.position.value - (DESKTOP_PLAYER_FULL - LAYER_FADE_SPAN)) / LAYER_FADE_SPAN).coerceIn(0f, 1f)
                             },
                 ) {
-                    page(backdrop)
+                    CompositionLocalProvider(LocalLiquidGlassEnabled provides pageGlass) {
+                        page(backdrop)
+                    }
                 }
             }
             if (showPanel) {

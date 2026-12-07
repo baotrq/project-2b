@@ -878,6 +878,8 @@ fun App(
                                             modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
                                             playerOpen = desktopPlayerFull,
                                             onClosePlayer = { isDesktopPlayerFull = false },
+                                            // The capsule player is 60dp tall and floats 72dp above this panel's edge.
+                                            bottomInset = if (isShowMiniPlayer) 80.dp else 8.dp,
                                         ) { klass ->
                                             viewModel.reloadDestination(klass)
                                         }

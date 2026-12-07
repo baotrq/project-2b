@@ -1414,5 +1414,5 @@
     <string name="sidebar_pin">Pin to sidebar</string>
     <string name="sidebar_unpin">Unpin from sidebar</string>
     <string name="sidebar_pinned">Pinned</string>
-    <string name="sidebar_sort">Sort</string>
+    <string name="fork_update_windows_setup_ready">The installer is running. SimpMusic closes and reopens by itself.</string>
 </resources>

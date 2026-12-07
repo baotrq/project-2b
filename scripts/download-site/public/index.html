@@ -254,10 +254,10 @@
       <span class="name">Android<span class="here"><span data-l="vi">máy này</span><span data-l="en">this device</span></span></span>
       <span class="os">Android 8+</span><span class="len" data-size="android"></span><span class="arrow" aria-hidden="true">↓</span>
     </a></li>
-    <li><a class="track" href="/download/windows" data-platform="windows">
+    <li><a class="track" href="/download/windows-setup" data-platform="windows">
       <span class="no">02</span>
       <span class="name">Windows<span class="here"><span data-l="vi">máy này</span><span data-l="en">this device</span></span></span>
-      <span class="os">.zip · x64</span><span class="len" data-size="windows"></span><span class="arrow" aria-hidden="true">↓</span>
+      <span class="os">.exe · x64</span><span class="len" data-size="windows-setup"></span><span class="arrow" aria-hidden="true">↓</span>
     </a></li>
     <li><a class="track" href="/download/mac-arm" data-platform="mac">
       <span class="no">03</span>
@@ -337,23 +337,21 @@
     <summary>Windows</summary>
     <div class="notes" data-l="vi">
       <ol>
-        <li>Tải <a href="/download/windows"><code>SimpMusic-Windows-installer.zip</code></a> về.</li>
-        <li>Trước khi mở, chuột phải vào file zip → <strong>Properties</strong>, tích ô <strong>Unblock</strong> ở dưới cùng rồi bấm <strong>OK</strong>. Bỏ qua bước này thì Smart App Control sẽ chặn trình cài đặt. Không thấy ô <strong>Unblock</strong> thì cứ làm tiếp.</li>
-        <li>Chuột phải vào file zip → <strong>Extract All</strong> → <strong>Extract</strong>.</li>
-        <li>Trong thư mục vừa giải nén, bấm đúp vào <strong>install.bat</strong> rồi chọn <strong>Yes</strong>. Ứng dụng sẽ được cài và tự mở, sau này tìm trong Start Menu với tên <strong>SimpMusic</strong>.</li>
+        <li>Tải <a href="/download/windows-setup"><code>SimpMusic-setup.exe</code></a> về rồi bấm đúp để mở.</li>
+        <li>Nếu Windows hiện <strong>Windows protected your PC</strong>, bấm <strong>More info</strong> → <strong>Run anyway</strong>.</li>
+        <li>Bấm <strong>Next</strong> → <strong>Install</strong>. Ứng dụng sẽ tự mở, sau này tìm trong Start Menu với tên <strong>SimpMusic</strong>.</li>
       </ol>
-      <p>Nếu Windows vẫn chặn <code>install.bat</code>, cài thủ công trong cùng thư mục: bấm đúp <strong>simpmusic.crt</strong> → <strong>Install Certificate</strong> → <strong>Local Machine</strong> → <strong>Next</strong> → <strong>Place all certificates in the following store</strong> → <strong>Browse</strong> → <strong>Trusted People</strong> → <strong>OK</strong> → <strong>Next</strong> → <strong>Finish</strong>, rồi bấm đúp file <strong>.msix</strong> → <strong>Install</strong>.</p>
-      <p>Ứng dụng được ký bằng chứng chỉ riêng chứ không phải chứng chỉ trả phí, nên máy cần được báo là tin chứng chỉ này một lần.</p>
+      <p>Trình cài đặt không cần quyền quản trị và chưa được ký bằng chứng chỉ trả phí, nên Windows mới hỏi lại ở bước 2. Máy bật <strong>Smart App Control</strong> có thể chặn hẳn file này.</p>
+      <p>Đang dùng bản cài từ file zip trước đây? Cài bản này xong thì gỡ bản cũ trong <strong>Settings</strong> → <strong>Apps</strong>; nhạc đã thích, playlist và cài đặt vẫn giữ nguyên.</p>
     </div>
     <div class="notes" data-l="en">
       <ol>
-        <li>Download <a href="/download/windows"><code>SimpMusic-Windows-installer.zip</code></a>.</li>
-        <li>Before opening it, right-click the zip → <strong>Properties</strong>, tick <strong>Unblock</strong> at the bottom, then <strong>OK</strong>. Skip this and Smart App Control blocks the installer. No <strong>Unblock</strong> box means you can just go on.</li>
-        <li>Right-click the zip → <strong>Extract All</strong> → <strong>Extract</strong>.</li>
-        <li>In the extracted folder, double-click <strong>install.bat</strong> and click <strong>Yes</strong>. It installs the app and opens it. You'll find it in the Start Menu as <strong>SimpMusic</strong>.</li>
+        <li>Download <a href="/download/windows-setup"><code>SimpMusic-setup.exe</code></a> and double-click it.</li>
+        <li>If Windows shows <strong>Windows protected your PC</strong>, click <strong>More info</strong> → <strong>Run anyway</strong>.</li>
+        <li>Click <strong>Next</strong> → <strong>Install</strong>. The app opens by itself. You'll find it in the Start Menu as <strong>SimpMusic</strong>.</li>
       </ol>
-      <p>If Windows still blocks <code>install.bat</code>, install by hand from the same folder: double-click <strong>simpmusic.crt</strong> → <strong>Install Certificate</strong> → <strong>Local Machine</strong> → <strong>Next</strong> → <strong>Place all certificates in the following store</strong> → <strong>Browse</strong> → <strong>Trusted People</strong> → <strong>OK</strong> → <strong>Next</strong> → <strong>Finish</strong>, then double-click the <strong>.msix</strong> file → <strong>Install</strong>.</p>
-      <p>The app is signed with its own certificate rather than a paid one, so this PC has to be told to trust it once.</p>
+      <p>The installer needs no admin rights and is not signed with a paid certificate, which is why Windows asks at step 2. A PC with <strong>Smart App Control</strong> on may block the file outright.</p>
+      <p>Already using the copy installed from the earlier zip? After installing this one, remove the old one in <strong>Settings</strong> → <strong>Apps</strong>; your likes, playlists and settings stay.</p>
     </div>
   </details>
 

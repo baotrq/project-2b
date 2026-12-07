@@ -1,15 +1,12 @@
 package com.maxrave.simpmusic.ui.component
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
@@ -34,12 +31,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -65,11 +62,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -86,6 +81,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -102,15 +98,13 @@ import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.extension.barBlurStyle
-import com.maxrave.simpmusic.ui.icon.Close
+import com.maxrave.simpmusic.ui.icon.Download
+import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
 import com.maxrave.simpmusic.ui.icon.LeftPanelClose
 import com.maxrave.simpmusic.ui.icon.LeftPanelOpen
-import com.maxrave.simpmusic.ui.icon.LibraryMusic
 import com.maxrave.simpmusic.ui.icon.PushPin
-import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.SimpIcons
-import com.maxrave.simpmusic.ui.icon.Sort
 import com.maxrave.simpmusic.ui.icon.TrendingUp
 import com.maxrave.simpmusic.ui.icon.VolumeUp
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
@@ -123,20 +117,17 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDateTime
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.album
 import simpmusic.composeapp.generated.resources.albums
-import simpmusic.composeapp.generated.resources.alphabetical
 import simpmusic.composeapp.generated.resources.artist
 import simpmusic.composeapp.generated.resources.artists
-import simpmusic.composeapp.generated.resources.baseline_downloaded
-import simpmusic.composeapp.generated.resources.baseline_favorite_24
 import simpmusic.composeapp.generated.resources.collapse_your_library
 import simpmusic.composeapp.generated.resources.downloaded
 import simpmusic.composeapp.generated.resources.expand_your_library
@@ -149,13 +140,9 @@ import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.playlists
 import simpmusic.composeapp.generated.resources.podcast
 import simpmusic.composeapp.generated.resources.podcasts
-import simpmusic.composeapp.generated.resources.recents
-import simpmusic.composeapp.generated.resources.search_in_your_library
 import simpmusic.composeapp.generated.resources.sidebar_pin
 import simpmusic.composeapp.generated.resources.sidebar_pinned
-import simpmusic.composeapp.generated.resources.sidebar_sort
 import simpmusic.composeapp.generated.resources.sidebar_unpin
-import simpmusic.composeapp.generated.resources.your_library
 import kotlin.reflect.KClass
 
 private val SidebarExpandedWidth = 280.dp
@@ -181,6 +168,8 @@ fun DesktopSidebar(
     // collapses the player to show what was clicked.
     playerOpen: Boolean = false,
     onClosePlayer: () -> Unit = {},
+    // What floats over the panel's bottom edge (the capsule player), which the fold button sits above.
+    bottomInset: Dp = 8.dp,
     reloadDestinationIfNeeded: (KClass<*>) -> Unit = { _ -> },
 ) {
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
@@ -227,17 +216,25 @@ fun DesktopSidebar(
     // whenever the user moves between screens, which is where a like, follow or new playlist happens.
     LaunchedEffect(currentBackStackEntry?.id) { viewModel.refresh() }
     val storedCollapsed by viewModel.collapsed.collectAsStateWithLifecycle()
-    val collapsed = storedCollapsed || playerOpen
+    // Folded, the strip opens over the content while the pointer is on it and folds again when it leaves.
+    val hoverSource = remember { MutableInteractionSource() }
+    val hovered by hoverSource.collectIsHoveredAsState()
+    var peek by remember { mutableStateOf(false) }
+    LaunchedEffect(hovered, storedCollapsed, playerOpen) {
+        if (hovered && storedCollapsed && !playerOpen) {
+            // Short waits both ways, so crossing the strip on the way elsewhere does not flap it.
+            delay(120)
+            peek = true
+        } else {
+            if (peek) delay(250)
+            peek = false
+        }
+    }
+    val collapsed = (storedCollapsed && !peek) || playerOpen
     val libraryItems by viewModel.items.collectAsStateWithLifecycle()
     val pins by viewModel.pins.collectAsStateWithLifecycle()
     val closedSections by viewModel.closedSections.collectAsStateWithLifecycle()
     val playingQueueId by viewModel.playingQueueId.collectAsStateWithLifecycle()
-
-    var alphabetical by rememberSaveable { mutableStateOf(false) }
-    var searching by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    // The search field is hidden while folded, so its text must not keep filtering the strip.
-    val activeQuery = if (collapsed) "" else query.trim()
 
     val collectionTitles =
         mapOf(
@@ -248,20 +245,14 @@ fun DesktopSidebar(
     fun LibrarySidebarItem.displayTitle(): String = if (kind == LibrarySidebarKind.COLLECTION) collectionTitles[key].orEmpty() else title
 
     val byKey = remember(libraryItems) { libraryItems.associateBy { it.key } }
-    val matches: (LibrarySidebarItem) -> Boolean = { it.displayTitle().contains(activeQuery, ignoreCase = true) }
     // Pinned, in the user's order; a pin whose item is gone (unfollowed, account list not read yet) waits unseen.
-    val pinnedItems = pins.mapNotNull { byKey[it] }.filter(matches)
+    val pinnedItems = pins.mapNotNull { byKey[it] }
     val sections =
-        remember(libraryItems, pins, alphabetical, activeQuery, collectionTitles) {
+        remember(libraryItems, pins) {
             val pinSet = pins.toSet()
-            val rest = libraryItems.filter { it.key !in pinSet && matches(it) }
-            val sorted =
-                if (alphabetical) {
-                    rest.sortedBy { it.displayTitle().lowercase() }
-                } else {
-                    // Newest first; what has no date here (live YouTube playlists) goes after what does.
-                    rest.sortedWith(compareByDescending<LibrarySidebarItem, LocalDateTime?>(nullsFirst()) { it.addedAt })
-                }
+            val rest = libraryItems.filter { it.key !in pinSet }
+            // Newest first; what has no date here (live YouTube playlists) goes after what does.
+            val sorted = rest.sortedWith(compareByDescending<LibrarySidebarItem, LocalDateTime?>(nullsFirst()) { it.addedAt })
             listOf(LibrarySidebarKind.PLAYLIST, LibrarySidebarKind.ALBUM, LibrarySidebarKind.ARTIST, LibrarySidebarKind.PODCAST)
                 .map { kind ->
                     // Unpinned collections lead the Playlists section, in their fixed order.
@@ -270,7 +261,15 @@ fun DesktopSidebar(
                 }.filter { it.second.isNotEmpty() }
         }
 
-    val width by animateDpAsState(if (collapsed) SidebarCollapsedWidth else SidebarExpandedWidth, label = "sidebarWidth")
+    val width by animateDpAsState(
+        if (collapsed) SidebarCollapsedWidth else SidebarExpandedWidth,
+        tween(240, easing = FastOutSlowInEasing),
+        label = "sidebarWidth",
+    )
+    // What the rows lay out as. Folding keeps the open layout, at its full width, until the panel has
+    // finished closing over it, so closing is the reverse of opening instead of a jump to the strip.
+    val collapsing by rememberUpdatedState(collapsed)
+    val folded by remember { derivedStateOf { collapsing && width <= SidebarCollapsedWidth + 1.dp } }
     // What the glass controls refract: the panel's own colour, recorded by a box that is their sibling,
     // never their parent (nesting them inside the source is the RuntimeShader feedback loop).
     val backdrop = rememberBackdrop(containerColor)
@@ -287,7 +286,16 @@ fun DesktopSidebar(
     val blurAlpha by animateFloatAsState(if (atTop) 0f else 1f, tween(300), label = "sidebarHeaderBlur")
     // The strip narrows for the full-size player but keeps its usual room in the row, so the content
     // beside it stays put under the page and is exactly where it was when the page moves away.
-    val roomWidth by animateDpAsState(if (storedCollapsed) SidebarCollapsedWidth else SidebarExpandedWidth, label = "sidebarRoom")
+    val roomWidth by animateDpAsState(
+        if (storedCollapsed) SidebarCollapsedWidth else SidebarExpandedWidth,
+        tween(240, easing = FastOutSlowInEasing),
+        label = "sidebarRoom",
+    )
+    // Wider than its room, it lies over the content panel, which is the same colour: a shadow and a
+    // hairline are what make its rounded right edge show.
+    val floating by remember { derivedStateOf { width > roomWidth + 1.dp } }
+    val floatElevation by animateDpAsState(if (floating) 16.dp else 0.dp, label = "sidebarFloat")
+    val panelShape = RoundedCornerShape(12.dp)
     val open: (LibrarySidebarItem) -> Unit = { item ->
         onClosePlayer()
         navController.navigate(item.destination)
@@ -295,10 +303,12 @@ fun DesktopSidebar(
     val rowFor: @Composable (LibrarySidebarItem, SidebarRowMenu) -> Unit = { item, menu ->
         SidebarLibraryRow(
             title = item.displayTitle(),
-            subtitle = item.subtitleText(),
+            // The three collections are one line, like the navigation rows; their size sits at the row's end.
+            subtitle = if (item.kind == LibrarySidebarKind.COLLECTION) null else item.subtitleText(),
+            count = item.trackCount.takeIf { item.kind == LibrarySidebarKind.COLLECTION },
             pinned = item.key in pins,
             playing = item.queueId != null && item.queueId.removePrefix("VL") == playingQueueId,
-            collapsed = collapsed,
+            collapsed = folded,
             menu = menu,
             onClick = { open(item) },
             onTogglePin = { viewModel.togglePin(item.key) },
@@ -308,25 +318,38 @@ fun DesktopSidebar(
     }
     Box(
         modifier
+            // Wider than its room in the row (opened by hover, or closing again), it draws over the content.
+            .zIndex(if (floating) 1f else 0f)
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
                 layout(roomWidth.roundToPx(), placeable.height) { placeable.placeRelative(0, 0) }
             }.width(width)
             .fillMaxHeight()
-            .clip(RoundedCornerShape(12.dp))
-            .background(containerColor),
+            .shadow(floatElevation, panelShape)
+            .clip(panelShape)
+            .background(containerColor)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (floating) 0.5f else 0f), panelShape)
+            .hoverable(hoverSource),
     ) {
         // Off, the controls draw flat and nothing reads the recording.
         if (LocalLiquidGlassEnabled.current) Box(Modifier.matchParentSize().layerBackdrop(backdrop))
+        // Laid out at the width of the state it shows, not the panel's moving width, so nothing
+        // inside reflows while the panel opens or closes over it.
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .wrapContentWidth(Alignment.Start, unbounded = true)
+                .width(if (folded) SidebarCollapsedWidth else SidebarExpandedWidth),
+        ) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().hazeSource(hazeState),
-            // The capsule player floats over the panel's bottom (60dp tall, 20dp above the window's
-            // edge, i.e. 72dp above this panel's), so the last row can scroll up clear of it.
-            contentPadding = PaddingValues(top = with(LocalDensity.current) { headerHeightPx.toDp() }, bottom = 80.dp),
+            // The fold button and whatever floats under it sit over the panel's bottom, so the last
+            // row can scroll up clear of both.
+            contentPadding = PaddingValues(top = with(LocalDensity.current) { headerHeightPx.toDp() }, bottom = maxOf(bottomInset, 52.dp)),
         ) {
             if (pinnedItems.isNotEmpty()) {
-                if (!collapsed) {
+                if (!folded) {
                     item(key = "header_pinned") {
                         SidebarSectionHeader(stringResource(Res.string.sidebar_pinned), pinnedItems.size, closed = null, onToggle = {})
                     }
@@ -335,8 +358,7 @@ fun DesktopSidebar(
                 item(key = "pinned_group") {
                     PinnedGroup(
                         items = pinnedItems,
-                        // While searching, the visible pins are a subset; reordering a subset would lose the rest.
-                        reorderable = activeQuery.isEmpty(),
+                        reorderable = true,
                         onReorder = { visibleOrder ->
                             val visible = visibleOrder.toSet()
                             viewModel.setPinOrder(visibleOrder + pins.filter { it !in visible })
@@ -357,8 +379,8 @@ fun DesktopSidebar(
                 }
             }
             sections.forEach { (kind, sectionItems) ->
-                val closed = kind in closedSections && activeQuery.isEmpty()
-                if (collapsed) {
+                val closed = kind in closedSections
+                if (folded) {
                     item(key = "divider_${kind.name}") {
                         HorizontalDivider(
                             Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
@@ -375,7 +397,7 @@ fun DesktopSidebar(
                         )
                     }
                 }
-                if (!closed || collapsed) {
+                if (!closed || folded) {
                     items(sectionItems, key = { it.key }) { item ->
                         rowFor(item, SidebarRowMenu.None)
                     }
@@ -400,45 +422,33 @@ fun DesktopSidebar(
                 )
             }
             Column(
-                Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                navScreens.forEach { screen ->
+                (navScreens + BottomNavScreen.Library).forEach { screen ->
                     SidebarNavRow(
                         backdrop = backdrop,
                         label = stringResource(screen.title),
                         selected = selectedIndex == screen.ordinal,
-                        collapsed = collapsed,
+                        collapsed = folded,
                         onClick = { selectTab(screen) },
                         icon = screen.icon,
                     )
                 }
-                HorizontalDivider(
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                )
-                LibraryHeader(
-                    backdrop = backdrop,
-                    selected = selectedIndex == BottomNavScreen.Library.ordinal,
-                    collapsed = collapsed,
-                    searching = searching,
-                    query = query,
-                    alphabetical = alphabetical,
-                    onOpenLibrary = { selectTab(BottomNavScreen.Library) },
-                    onToggle = {
-                        searching = false
-                        query = ""
-                        // Closing the player is what widens the strip again.
-                        if (playerOpen) onClosePlayer() else viewModel.setCollapsed(!collapsed)
-                    },
-                    onStartSearch = { searching = true },
-                    onQueryChange = { query = it },
-                    onCloseSearch = {
-                        searching = false
-                        query = ""
-                    },
-                    onSortChange = { alphabetical = it },
-                )
+            }
+        }
+        }
+        // The fold button, in the panel's bottom right corner, riding its edge as it opens and closes;
+        // folded, that puts it on the strip's centre line. It sets how the strip rests, so while
+        // hover holds a folded strip open it still offers to keep it open.
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 8.dp)) {
+            SidebarGlassButton(
+                backdrop,
+                if (storedCollapsed || playerOpen) SimpIcons.LeftPanelOpen else SimpIcons.LeftPanelClose,
+                stringResource(if (storedCollapsed || playerOpen) Res.string.expand_your_library else Res.string.collapse_your_library),
+            ) {
+                // Closing the player is what widens the strip again.
+                if (playerOpen) onClosePlayer() else viewModel.setCollapsed(!storedCollapsed)
             }
         }
     }
@@ -490,7 +500,8 @@ private fun SidebarSectionHeader(
             .height(36.dp)
             .clip(RoundedCornerShape(8.dp))
             .then(if (closed != null) Modifier.clickable(onClick = onToggle) else Modifier)
-            .padding(start = 8.dp, end = 8.dp),
+            // 24dp from the panel's edge, where the navigation icons start.
+            .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -629,7 +640,9 @@ private fun PinnedGroup(
 // How a pinned row's menu moves it; the group provides it so the row needs no reordering parameters.
 private val LocalSidebarMove = staticCompositionLocalOf<(Int) -> Unit> { {} }
 
-private val SidebarRowHeight = 56.dp
+// Every row in the panel, navigation or library, is this tall.
+private val SidebarRowHeight = 48.dp
+private val SidebarCoverSize = 40.dp
 
 @Composable
 private fun SidebarNavRow(
@@ -639,6 +652,7 @@ private fun SidebarNavRow(
     collapsed: Boolean,
     onClick: () -> Unit,
     icon: @Composable () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
@@ -648,140 +662,19 @@ private fun SidebarNavRow(
             .then(if (selected) Modifier.liquidGlass(backdrop, RoundedCornerShape(24.dp), highlight = SidebarGlassRim) else Modifier)
             .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = if (collapsed) 0.dp else 12.dp),
+            // The icon's centre and the label's start line up with the covers and titles in the list below.
+            .padding(start = if (collapsed) 0.dp else 16.dp, end = if (collapsed) 0.dp else if (trailing != null) 6.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.spacedBy(16.dp),
+        horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.spacedBy(20.dp),
     ) {
         CompositionLocalProvider(LocalContentColor provides color) { icon() }
         if (!collapsed) {
-            Text(label, style = typo().bodyMedium, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = typo().bodyMedium, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            trailing?.invoke()
         }
     }
 }
 
-
-@Composable
-private fun LibraryHeader(
-    backdrop: PlatformBackdrop,
-    selected: Boolean,
-    collapsed: Boolean,
-    searching: Boolean,
-    query: String,
-    alphabetical: Boolean,
-    onOpenLibrary: () -> Unit,
-    onToggle: () -> Unit,
-    onStartSearch: () -> Unit,
-    onQueryChange: (String) -> Unit,
-    onCloseSearch: () -> Unit,
-    onSortChange: (Boolean) -> Unit,
-) {
-    if (collapsed) {
-        Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-            SidebarGlassButton(backdrop, SimpIcons.LeftPanelOpen, stringResource(Res.string.expand_your_library), onToggle)
-        }
-        return
-    }
-    val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-    // The field grows out of the search button (its width) over the title, and folds back into it.
-    val searchButtonPx = with(LocalDensity.current) { 36.dp.roundToPx() }
-    var sortMenu by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .padding(horizontal = 8.dp)
-            .fillMaxWidth()
-            .height(48.dp)
-            .then(
-                if (selected && !searching) {
-                    Modifier.liquidGlass(backdrop, RoundedCornerShape(24.dp), highlight = SidebarGlassRim)
-                } else {
-                    Modifier
-                },
-            ).clip(RoundedCornerShape(24.dp))
-            .clickable(enabled = !searching, onClick = onOpenLibrary)
-            .padding(start = 4.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-            androidx.compose.animation.AnimatedVisibility(
-                visible = !searching,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        SimpIcons.LibraryMusic,
-                        contentDescription = null,
-                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        stringResource(Res.string.your_library),
-                        style = typo().labelSmall,
-                        color = color,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Box {
-                        SidebarGlassButton(
-                            backdrop,
-                            SimpIcons.Sort,
-                            "${stringResource(Res.string.sidebar_sort)}: " +
-                                stringResource(if (alphabetical) Res.string.alphabetical else Res.string.recents),
-                        ) { sortMenu = true }
-                        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                            listOf(false to Res.string.recents, true to Res.string.alphabetical).forEach { (value, label) ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(label),
-                                            style = typo().bodyMedium,
-                                            color = if (alphabetical == value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    },
-                                    onClick = {
-                                        onSortChange(value)
-                                        sortMenu = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    SidebarGlassButton(backdrop, SimpIcons.Search, stringResource(Res.string.search_in_your_library), onStartSearch)
-                }
-            }
-            androidx.compose.animation.AnimatedVisibility(
-                visible = searching,
-                enter = expandHorizontally(expandFrom = Alignment.End, initialWidth = { searchButtonPx }) + fadeIn(),
-                exit = shrinkHorizontally(shrinkTowards = Alignment.End, targetWidth = { searchButtonPx }) + fadeOut(),
-            ) {
-                LibrarySearchField(backdrop, query, onQueryChange, onCloseSearch, Modifier.fillMaxWidth())
-            }
-        }
-        SidebarGlassButton(backdrop, SimpIcons.LeftPanelClose, stringResource(Res.string.collapse_your_library), onToggle)
-    }
-}
-
-@Composable
-private fun SidebarIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-) {
-    Box(
-        Modifier
-            .size(32.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = contentDescription, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-    }
-}
 
 // The 1dp uniform rim every small glass control in the app carries; the default rim lights one side
 // only and does not show on anything this small.
@@ -804,55 +697,16 @@ private fun SidebarGlassButton(
     )
 }
 
-@Composable
-private fun LibrarySearchField(
-    backdrop: PlatformBackdrop,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onCloseSearch: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    Row(
-        modifier
-            .height(36.dp)
-            .liquidGlass(backdrop, RoundedCornerShape(18.dp), interactive = false, highlight = SidebarGlassRim)
-            .padding(start = 12.dp, end = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(SimpIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-        Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-            if (query.isEmpty()) {
-                Text(
-                    stringResource(Res.string.search_in_your_library),
-                    style = typo().bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = typo().bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-            )
-        }
-        SidebarIconButton(SimpIcons.Close, stringResource(Res.string.search_in_your_library), onCloseSearch)
-    }
-}
-
-
 /**
- * One library row: cover, title, kind and detail. Hovering shows a pin button at its end; a right
+ * One library row: cover, title, kind and detail. With no [subtitle] it is a single line laid out like
+ * a navigation row, with [count] at its end. Hovering shows a pin button at its end; a right
  * click (or a long press on touch) opens Pin/Unpin, plus Move up/down on a pinned row.
  */
 @Composable
 private fun SidebarLibraryRow(
     title: String,
-    subtitle: String,
+    subtitle: String?,
+    count: Int?,
     pinned: Boolean,
     playing: Boolean,
     collapsed: Boolean,
@@ -865,6 +719,7 @@ private fun SidebarLibraryRow(
     val hovered by interaction.collectIsHoveredAsState()
     var menuOpen by remember { mutableStateOf(false) }
     val move = LocalSidebarMove.current
+    val compact = subtitle == null
     Box {
         Row(
             Modifier
@@ -888,9 +743,9 @@ private fun SidebarLibraryRow(
                     indication = LocalIndication.current,
                     onClick = onClick,
                     onLongClick = { menuOpen = true },
-                ).padding(horizontal = if (collapsed) 0.dp else 8.dp),
+                ).padding(start = if (collapsed) 0.dp else if (compact) 16.dp else 8.dp, end = if (collapsed) 0.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.spacedBy(if (compact) 20.dp else 12.dp),
         ) {
             cover()
             if (!collapsed) {
@@ -898,17 +753,24 @@ private fun SidebarLibraryRow(
                     Text(
                         title,
                         style = typo().bodyMedium,
-                        color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        color =
+                            when {
+                                playing -> MaterialTheme.colorScheme.primary
+                                compact -> MaterialTheme.colorScheme.onSurfaceVariant
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        subtitle,
-                        style = typo().bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (subtitle != null) {
+                        Text(
+                            subtitle,
+                            style = typo().bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 when {
                     hovered || menuOpen -> {
@@ -930,6 +792,14 @@ private fun SidebarLibraryRow(
                         }
                     }
                     playing -> Icon(SimpIcons.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    count != null ->
+                        Text(
+                            count.toString(),
+                            style = typo().bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            maxLines = 1,
+                            modifier = Modifier.padding(end = 8.dp),
+                        )
                 }
             }
         }
@@ -967,30 +837,25 @@ private fun SidebarLibraryRow(
 @Composable
 private fun SidebarCover(item: LibrarySidebarItem) {
     if (item.kind == LibrarySidebarKind.COLLECTION) {
-        Box(
-            Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            contentAlignment = Alignment.Center,
-        ) {
+        // A plain glyph in the navigation icons' colour and size: no tile, no colour of its own.
+        Icon(
             when (item.collection) {
-                LibraryDynamicPlaylistType.Favorite ->
-                    Image(painterResource(Res.drawable.baseline_favorite_24), contentDescription = null, modifier = Modifier.size(24.dp))
-                LibraryDynamicPlaylistType.Downloaded ->
-                    Image(painterResource(Res.drawable.baseline_downloaded), contentDescription = null, modifier = Modifier.size(24.dp))
-                else -> Icon(SimpIcons.TrendingUp, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            }
-        }
+                LibraryDynamicPlaylistType.Favorite -> SimpIcons.Favorite
+                LibraryDynamicPlaylistType.Downloaded -> SimpIcons.Download
+                else -> SimpIcons.TrendingUp
+            },
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         return
     }
     val shape = if (item.kind == LibrarySidebarKind.ARTIST) CircleShape else RoundedCornerShape(8.dp)
     if (item.thumbnail.isNullOrEmpty()) {
         // A local playlist with no artwork: the gradient its title tile has in the Library grid,
-        // without the title and badge, which that tile sizes for 150dp and which cannot be read at 48.
+        // without the title and badge, which that tile sizes for 150dp and which cannot be read at 40.
         Box(
             Modifier
-                .size(48.dp)
+                .size(SidebarCoverSize)
                 .clip(shape)
                 .background(Brush.linearGradient(generateGradientFromTitle(item.title))),
         )
@@ -1015,7 +880,7 @@ private fun SidebarCover(item: LibrarySidebarItem) {
         fallback = fallback,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        modifier = Modifier.size(48.dp).clip(shape),
+        modifier = Modifier.size(SidebarCoverSize).clip(shape),
     )
 }
 

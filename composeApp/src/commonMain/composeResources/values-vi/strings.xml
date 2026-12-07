@@ -1290,5 +1290,5 @@
     <string name="sidebar_pin">Ghim vào thanh bên</string>
     <string name="sidebar_unpin">Bỏ ghim khỏi thanh bên</string>
     <string name="sidebar_pinned">Đã ghim</string>
-    <string name="sidebar_sort">Sắp xếp</string>
+    <string name="fork_update_windows_setup_ready">Trình cài đặt đang chạy. SimpMusic sẽ tự đóng rồi mở lại.</string>
 </resources>

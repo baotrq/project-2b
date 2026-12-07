@@ -1,6 +1,10 @@
 package com.maxrave.simpmusic.ui.mini_player
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -22,6 +26,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,10 +54,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -68,8 +81,12 @@ import com.maxrave.simpmusic.extension.parseRichSyncWords
 import com.maxrave.simpmusic.ui.component.PlayPauseButton
 import com.maxrave.simpmusic.ui.component.RichSyncLyricsLineItem
 import com.maxrave.simpmusic.ui.component.RippleIconButton
+import com.maxrave.simpmusic.ui.icon.Explicit
+import com.maxrave.simpmusic.ui.screen.player.content.nhacnheo.AppleMusicCrossfadeDeck
+import com.maxrave.simpmusic.ui.screen.player.content.nhacnheo.AppleMusicCrossfadeDeckState
 import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
+import com.maxrave.simpmusic.ui.icon.OpenInFull
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.SkipNext
 import com.maxrave.simpmusic.ui.icon.SkipPrevious
@@ -90,6 +107,8 @@ private fun MiniPlayerSeekBar(
     trackHeight: Dp = 4.dp,
     thumbSize: Dp = 6.dp,
     hitHeight: Dp = 24.dp,
+    progressColor: Color = Color.White,
+    trackColor: Color = Color.White.copy(alpha = 0.25f),
 ) {
     if (timeline.total <= 0L) return
 
@@ -135,7 +154,7 @@ private fun MiniPlayerSeekBar(
                     .height(trackHeight)
                     .align(Alignment.Center)
                     .background(
-                        Color.White.copy(alpha = 0.25f),
+                        trackColor,
                         RoundedCornerShape(50),
                     ),
             )
@@ -147,7 +166,7 @@ private fun MiniPlayerSeekBar(
                     .height(trackHeight)
                     .align(Alignment.CenterStart)
                     .background(
-                        Color.White,
+                        progressColor,
                         RoundedCornerShape(50),
                     ),
             )
@@ -158,7 +177,7 @@ private fun MiniPlayerSeekBar(
                     .offset(x = (maxWidth * progress) - (thumbSize / 2))
                     .size(thumbSize)
                     .align(Alignment.CenterStart)
-                    .background(Color.White, CircleShape),
+                    .background(if (progressColor == Color.White) Color.White else Color.White.copy(alpha = 0.9f), CircleShape),
             )
         }
     }
@@ -187,7 +206,7 @@ fun CompactMiniLayout(
                 .fillMaxSize()
                 .animateContentSize(animationSpec = tween(300))
                 .hoverable(interactionSource),
-        color = Color(0xFF1C1C1E),
+        color = Color.Transparent,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Controls only - centered
@@ -272,7 +291,7 @@ fun MediumMiniLayout(
             Modifier
                 .fillMaxSize()
                 .animateContentSize(animationSpec = tween(300)),
-        color = Color(0xFF1C1C1E),
+        color = Color.Transparent,
     ) {
         BoxWithConstraints {
             val showExtraButtons = maxWidth >= 300.dp
@@ -497,7 +516,7 @@ fun SquareMiniLayout(
             Modifier
                 .fillMaxSize()
                 .animateContentSize(animationSpec = tween(300)),
-        color = Color(0xFF1C1C1E),
+        color = Color.Transparent,
     ) {
         Column(
             modifier =
@@ -544,7 +563,7 @@ fun SquareMiniLayout(
                 Text(
                     text = nowPlayingData.artistName,
                     style = typo().bodyMedium,
-                    color = Color.Gray,
+                    color = Color.White.copy(alpha = 0.7f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     fontSize = 13.sp,
@@ -741,242 +760,241 @@ fun EmptyMiniPlayerState() {
  * Kept for backwards compatibility
  */
 @Composable
-fun ExpandedMiniLayout(
+internal fun ExpandedMiniLayout(
     nowPlayingData: NowPlayingScreenData,
     controllerState: ControlState,
     timeline: TimeLine,
     lyricsData: NowPlayingScreenData.LyricsData?,
+    // The pointer is over the window: the controls take the lyric line's place.
+    hovered: Boolean,
+    // The two-cover crossfade; the window owns it, since its background steps aside for it too.
+    deck: AppleMusicCrossfadeDeckState,
     onUIEvent: (UIEvent) -> Unit,
 ) {
-    val artworkInteractionSource = remember { MutableInteractionSource() }
-    val isArtworkHovered by artworkInteractionSource.collectIsHoveredAsState()
-    val artworkScale by animateFloatAsState(
-        targetValue = if (isArtworkHovered) 1.08f else 1f,
-        animationSpec = tween(250),
-    )
+    val coverHover = remember { MutableInteractionSource() }
+    val coverHovered by coverHover.collectIsHoveredAsState()
+    val expandAlpha by animateFloatAsState(if (coverHovered) 1f else 0f, tween(150), label = "miniExpandHint")
+    val lyricsNowMs = rememberLyricsNowMs(timeline)
+    val lines = lyricsData?.lyrics?.takeIf { !it.error }?.lines
+    val currentLine =
+        remember(lines, lyricsNowMs) {
+            lines?.findLast { line -> line.startTimeMs.toLongOrNull()?.let { it <= lyricsNowMs } ?: false }
+        }
+    // With no line to show (no lyrics, or before the first line) the controls simply stay.
+    val showTools = hovered || currentLine == null
+    val textAlpha by animateFloatAsState(if (deck.active) 0f else 1f, tween(250), label = "miniDeckText")
+    val coverInsetPx = with(LocalDensity.current) { 8.dp.toPx() }
+    val coverBottomPx = with(LocalDensity.current) { 18.dp.toPx() }
 
-    Surface(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .animateContentSize(animationSpec = tween(300)),
-        color = Color(0xFF1C1C1E),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            // Main content area
+    Surface(modifier = Modifier.fillMaxSize(), color = Color.Transparent) {
+        Box(Modifier.fillMaxSize()) {
             Row(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                // The bottom 18dp of the bar belongs to the progress line alone.
+                modifier = Modifier.fillMaxSize().padding(start = 8.dp, top = 8.dp, end = 10.dp, bottom = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Album artwork with hover animation
-                AsyncImage(
-                    model = nowPlayingData.thumbnailURL,
-                    contentDescription = "Album Art",
-                    placeholder = rememberHolderPainter(),
-                    error = rememberHolderPainter(),
-                    contentScale = ContentScale.Crop,
+                Box(
                     modifier =
                         Modifier
-                            .size(64.dp)
-                            .scale(artworkScale)
+                            // A square as tall as the bar allows, whatever shape the thumbnail is.
+                            .fillMaxHeight()
+                            .aspectRatio(1f)
+                            // The deck draws this cover itself for as long as it is up.
+                            .graphicsLayer { alpha = if (deck.active) 0f else 1f }
                             .clip(RoundedCornerShape(8.dp))
-                            .hoverable(artworkInteractionSource),
-                )
-
-                // Track info
+                            .hoverable(coverHover),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AsyncImage(
+                        model = nowPlayingData.thumbnailURL,
+                        contentDescription = "Album Art",
+                        placeholder = rememberHolderPainter(),
+                        error = rememberHolderPainter(),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    // Under the pointer the cover says what a click on it does: open the full app.
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = expandAlpha }
+                            .background(Color.Black.copy(alpha = 0.5f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(SimpIcons.OpenInFull, contentDescription = "Open SimpMusic", tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
+                }
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).graphicsLayer { alpha = textAlpha },
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(
-                        text = nowPlayingData.nowPlayingTitle,
-                        style = typo().bodyMedium,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontSize = 14.sp,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        // Clear of the minimize and close buttons, which sit in the corner only on hover.
+                        modifier = Modifier.padding(end = if (hovered) 44.dp else 0.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = nowPlayingData.nowPlayingTitle,
+                            style = typo().bodyMedium,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.2).sp,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (nowPlayingData.isExplicit) {
+                            Icon(
+                                SimpIcons.Explicit,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.7f),
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
                     Text(
                         text = nowPlayingData.artistName,
                         style = typo().bodySmall,
-                        color = Color.Gray,
+                        color = Color.White.copy(alpha = 0.7f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                     )
-                }
-
-                // Playback controls
-                AnimatedVisibility(
-                    visible = true,
-                    enter = fadeIn(tween(300, delayMillis = 150)),
-                    exit = fadeOut(tween(200)),
-                ) {
-                    LeftToRight {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                    // One slot, so the bar is the same height whichever of the two it shows.
+                    Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.CenterStart) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = !showTools,
+                            enter = fadeIn(tween(200)),
+                            exit = fadeOut(tween(120)),
                         ) {
-                            // Like button
-                            IconButton(
-                                onClick = { onUIEvent(UIEvent.ToggleLike) },
-                                modifier = Modifier.size(28.dp),
-                            ) {
-                                Icon(
-                                    imageVector =
-                                        if (controllerState.isLiked) {
-                                            SimpIcons.Favorite
-                                        } else {
-                                            SimpIcons.FavoriteBorder
-                                        },
-                                    contentDescription = "Like",
-                                    tint =
-                                        if (controllerState.isLiked) {
-                                            Color(0xFFFF4081)
-                                        } else {
-                                            Color.White.copy(alpha = 0.7f)
-                                        },
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-
-                            RippleIconButton(
-                                imageVector = SimpIcons.SkipPrevious,
-                                modifier = Modifier.size(32.dp),
-                                tint = if (controllerState.isPreviousAvailable) Color.White else Color.Gray,
-                                onClick = {
-                                    if (controllerState.isPreviousAvailable) {
-                                        onUIEvent(UIEvent.Previous)
-                                    }
+                            // One line. A new line rises in from below as the old one rises away, the way
+                            // the phone player's lyric strip changes lines; one too long for the bar scrolls.
+                            AnimatedContent(
+                                targetState = currentLine,
+                                transitionSpec = {
+                                    (slideInVertically(tween(340)) { it } + fadeIn(tween(340)))
+                                        .togetherWith(slideOutVertically(tween(340)) { -it } + fadeOut(tween(220)))
                                 },
-                            )
-
-                            PlayPauseButton(
-                                isPlaying = controllerState.isPlaying,
-                                modifier = Modifier.size(40.dp),
-                                onClick = {
-                                    onUIEvent(UIEvent.PlayPause)
-                                },
-                            )
-
-                            RippleIconButton(
-                                imageVector = SimpIcons.SkipNext,
-                                modifier = Modifier.size(32.dp),
-                                tint = if (controllerState.isNextAvailable) Color.White else Color.Gray,
-                                onClick = {
-                                    if (controllerState.isNextAvailable) {
-                                        onUIEvent(UIEvent.Next)
-                                    }
-                                },
-                            )
-
-                            // Volume button
-                            val previousVolume = rememberPreviousVolume(controllerState.volume)
-                            IconButton(
-                                onClick = {
-                                    // Toggle mute/unmute
-                                    val newVolume = if (controllerState.volume > 0f) 0f else previousVolume.coerceIn(0.1f, 1f)
-                                    onUIEvent(UIEvent.UpdateVolume(newVolume))
-                                },
-                                modifier = Modifier.size(28.dp),
-                            ) {
-                                Icon(
-                                    imageVector =
-                                        if (controllerState.volume > 0f) {
-                                            SimpIcons.VolumeUp
-                                        } else {
-                                            SimpIcons.VolumeOff
-                                        },
-                                    contentDescription = if (controllerState.volume > 0f) "Mute" else "Unmute",
-                                    tint = Color.White.copy(alpha = 0.7f),
-                                    modifier = Modifier.size(20.dp),
+                                modifier = Modifier.fillMaxWidth().clipToBounds(),
+                                label = "miniLyricLine",
+                            ) { line ->
+                                Text(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .titleMarquee(
+                                                iterations = Int.MAX_VALUE,
+                                                animationMode = MarqueeAnimationMode.Immediately,
+                                            ),
+                                    // Word-timed lines carry their <mm:ss.xx> marks in the text.
+                                    text = line?.words.orEmpty().replace(RICH_SYNC_MARK, "").trim(),
+                                    style = typo().bodySmall,
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    fontSize = 13.sp,
                                 )
                             }
                         }
-                    }
-                }
-            }
-
-            // Lyrics display below thumbnail row
-            if (lyricsData != null && !lyricsData.lyrics.error && lyricsData.lyrics.lines != null) {
-                val lyricsNowMs = rememberLyricsNowMs(timeline)
-                val currentLine =
-                    remember(lyricsNowMs) {
-                        lyricsData.lyrics.lines?.findLast { line ->
-                            line.startTimeMs.toLongOrNull()?.let { it <= lyricsNowMs } ?: false
-                        }
-                    }
-
-                if (currentLine != null) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp),
-                    ) {
-                        if (lyricsData.lyrics.syncType == "RICH_SYNCED") {
-                            val parsedLine =
-                                remember(currentLine.words, currentLine.startTimeMs, currentLine.endTimeMs) {
-                                    val result = parseRichSyncWords(currentLine.words, currentLine.startTimeMs, currentLine.endTimeMs)
-                                    result
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = showTools,
+                            enter = fadeIn(tween(200)),
+                            exit = fadeOut(tween(120)),
+                        ) {
+                            LeftToRight {
+                                // Spread across the bar's width, so nothing is left empty to their right.
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    IconButton(
+                                        onClick = { onUIEvent(UIEvent.ToggleLike) },
+                                        modifier = Modifier.size(28.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (controllerState.isLiked) SimpIcons.Favorite else SimpIcons.FavoriteBorder,
+                                            contentDescription = "Like",
+                                            tint = if (controllerState.isLiked) Color(0xFFFF4081) else Color.White.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                    RippleIconButton(
+                                        imageVector = SimpIcons.SkipPrevious,
+                                        modifier = Modifier.size(28.dp),
+                                        tint = if (controllerState.isPreviousAvailable) Color.White else Color.Gray,
+                                        onClick = { if (controllerState.isPreviousAvailable) onUIEvent(UIEvent.Previous) },
+                                    )
+                                    PlayPauseButton(
+                                        isPlaying = controllerState.isPlaying,
+                                        modifier = Modifier.size(34.dp),
+                                        onClick = { onUIEvent(UIEvent.PlayPause) },
+                                    )
+                                    RippleIconButton(
+                                        imageVector = SimpIcons.SkipNext,
+                                        modifier = Modifier.size(28.dp),
+                                        tint = if (controllerState.isNextAvailable) Color.White else Color.Gray,
+                                        onClick = { if (controllerState.isNextAvailable) onUIEvent(UIEvent.Next) },
+                                    )
+                                    val previousVolume = rememberPreviousVolume(controllerState.volume)
+                                    IconButton(
+                                        onClick = {
+                                            val newVolume = if (controllerState.volume > 0f) 0f else previousVolume.coerceIn(0.1f, 1f)
+                                            onUIEvent(UIEvent.UpdateVolume(newVolume))
+                                        },
+                                        modifier = Modifier.size(28.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (controllerState.volume > 0f) SimpIcons.VolumeUp else SimpIcons.VolumeOff,
+                                            contentDescription = if (controllerState.volume > 0f) "Mute" else "Unmute",
+                                            tint = Color.White.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
                                 }
-
-                            if (parsedLine != null) {
-                                RichSyncLyricsLineItem(
-                                    parsedLine = parsedLine,
-                                    translatedWords = null,
-                                    currentTimeMs = lyricsNowMs,
-                                    isCurrent = true,
-                                    customFontSize = typo().bodySmall.fontSize,
-                                    customPadding = 4.dp,
-                                    modifier = Modifier,
-                                )
                             }
-                        } else {
-                            Text(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .wrapContentHeight(
-                                            align = Alignment.CenterVertically,
-                                        ).titleMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            animationMode = MarqueeAnimationMode.Immediately,
-                                        ).focusable()
-                                        .padding(bottom = 4.dp),
-                                textAlign = TextAlign.Center,
-                                text = currentLine.words,
-                                style = typo().bodySmall,
-                                color = Color.White.copy(alpha = 0.9f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                fontSize = 11.sp,
-                            )
                         }
                     }
                 }
             }
-
-            // Seek bar
-            Box(
-                modifier = Modifier.padding(horizontal = 12.dp),
-            ) {
-                MiniPlayerSeekBar(
-                    timeline = timeline,
-                    onUIEvent = onUIEvent,
-                )
-            }
+            AppleMusicCrossfadeDeck(
+                state = deck,
+                topFade = 0.dp,
+                bottomFade = 0.dp,
+                // The Row's own padding: 8dp at the start and top, 18dp at the bottom.
+                restingCover = { _, height ->
+                    val side = height - coverInsetPx - coverBottomPx
+                    Rect(coverInsetPx, coverInsetPx, coverInsetPx + side, coverInsetPx + side)
+                },
+                restingCorner = 8.dp,
+            )
+            // Progress, a line 4dp above the bar's bottom edge. Its 18dp zone takes every press and
+            // drag made there, so seeking never moves the window or opens the app. (A 28dp box
+            // pushed 10dp past the edge: the line sits at the box's middle.)
+            MiniPlayerSeekBar(
+                timeline = timeline,
+                onUIEvent = onUIEvent,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset(y = 10.dp)
+                        .graphicsLayer { alpha = textAlpha }
+                        .pointerHoverIcon(PointerIcon.Hand),
+                trackHeight = if (hovered) 5.dp else 3.dp,
+                thumbSize = if (hovered) 11.dp else 0.dp,
+                hitHeight = 28.dp,
+                // Quiet until the pointer is on the window: it is a reading, not a control, most of the time.
+                progressColor = Color.White.copy(alpha = if (hovered) 0.75f else 0.4f),
+                trackColor = Color.White.copy(alpha = if (hovered) 0.18f else 0.1f),
+            )
         }
     }
 }
+
+private val RICH_SYNC_MARK = Regex("<\\d{1,2}:\\d{2}(?:\\.\\d{1,3})?>")
 
 /**
  * The volume to come back to when unmuting. The in-app player got this fix first

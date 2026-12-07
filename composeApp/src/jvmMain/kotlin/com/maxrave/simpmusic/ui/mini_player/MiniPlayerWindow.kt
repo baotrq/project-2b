@@ -28,6 +28,7 @@ import org.jetbrains.compose.resources.painterResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.circle_app_icon
 import java.awt.Dimension
+import java.awt.GraphicsEnvironment
 import java.util.prefs.Preferences
 
 /**
@@ -47,6 +48,7 @@ import java.util.prefs.Preferences
 fun MiniPlayerWindow(
     sharedViewModel: SharedViewModel,
     onCloseRequest: () -> Unit,
+    onOpenApp: () -> Unit,
 ) {
     val prefs = remember { Preferences.userRoot().node("SimpMusic/MiniPlayer") }
 
@@ -60,15 +62,28 @@ fun MiniPlayerWindow(
     val savedWidth = prefs.getFloat("windowWidth", 400f).coerceAtLeast(minWidth)
     val savedHeight = prefs.getFloat("windowHeight", 56f).coerceAtLeast(minHeight)
 
+    // A position saved on a monitor that is no longer there (or below a smaller screen) would open the
+    // window where nobody can see it, so it is used only if it lands on a screen that exists now.
+    val savedOnScreen =
+        remember {
+            !savedX.isNaN() && !savedY.isNaN() &&
+                runCatching {
+                    GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.any {
+                        it.defaultConfiguration.bounds.contains(savedX.toInt() + 24, savedY.toInt() + 24)
+                    }
+                }.getOrDefault(false)
+        }
+
     var windowState by remember {
         mutableStateOf(
             WindowState(
                 placement = WindowPlacement.Floating,
                 position =
-                    if (savedX.isNaN() || savedY.isNaN()) {
+                    if (!savedOnScreen) {
                         WindowPosition(Alignment.BottomEnd)
                     } else {
-                        WindowPosition(savedX.coerceAtLeast(0f).dp, savedY.coerceAtLeast(0f).dp)
+                        // Not clamped at 0: a monitor left of or above the main one has negative coordinates.
+                        WindowPosition(savedX.dp, savedY.dp)
                     },
                 size = DpSize(savedWidth.coerceAtLeast(0f).dp, savedHeight.coerceAtLeast(0f).dp),
             ),
@@ -134,6 +149,7 @@ fun MiniPlayerWindow(
             MiniPlayerRoot(
                 sharedViewModel = sharedViewModel,
                 onClose = onCloseRequest,
+                onOpenApp = onOpenApp,
                 windowState = windowState,
             )
         }
