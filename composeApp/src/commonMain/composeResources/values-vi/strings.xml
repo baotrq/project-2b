@@ -1287,4 +1287,8 @@
     <string name="liked_also_added_favorites">Cũng đã thêm vào Yêu thích; bài bạn thích mới trên Spotify sẽ tự được thêm</string>
     <string name="scroll_long_text">Cuộn văn bản dài</string>
     <string name="scroll_long_text_description">Tiêu đề và tên quá dài sẽ chạy ngang qua dòng. Tắt để giữ nguyên, chỉ cắt ở mép</string>
+    <string name="sidebar_pin">Ghim vào thanh bên</string>
+    <string name="sidebar_unpin">Bỏ ghim khỏi thanh bên</string>
+    <string name="sidebar_pinned">Đã ghim</string>
+    <string name="sidebar_sort">Sắp xếp</string>
 </resources>

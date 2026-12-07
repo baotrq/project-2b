@@ -1411,4 +1411,8 @@
     <string name="liked_also_added_favorites">Also added to Favorites, and new Spotify likes will follow automatically</string>
     <string name="scroll_long_text">Scroll long text</string>
     <string name="scroll_long_text_description">Titles and names too long for their row scroll across it. Turn off to keep them still</string>
+    <string name="sidebar_pin">Pin to sidebar</string>
+    <string name="sidebar_unpin">Unpin from sidebar</string>
+    <string name="sidebar_pinned">Pinned</string>
+    <string name="sidebar_sort">Sort</string>
 </resources>
