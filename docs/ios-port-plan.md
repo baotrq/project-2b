@@ -179,3 +179,68 @@ have the in-app updater tell users that a new IPA exists.
 - Compose Multiplatform on iOS: scrolling feel, text input and memory differ from Android. haze and
   backdrop (liquid glass) are the GPU-heavy parts to watch.
 - App Store distribution is not realistic; this stays sideload-only.
+
+## Status on 2026-12-07: step 7, first test on a real iPhone
+
+Step 7 (the AVPlayer player) is committed: core `80c7cb3`, app `47857056`. Nothing is pushed.
+The app was installed on the iPhone 13 mini (iOS 27.2, Developer Mode on) and plays music.
+Background playback was checked on the simulator only: 35 s in the background, still playing.
+
+### Uncommitted work
+
+All of it is in `core` (iosMain only) plus one line in the Xcode project.
+
+| Change | File | State |
+|---|---|---|
+| Settings and Log in crashed: `SettingsViewModel` needs a `LibrarySyncRepository` and iOS bound none. iOS now binds one that is never paired and does nothing | `core/data/.../di/loader/Loader.ios.kt` | Built, checked on the simulator: both open |
+| The launch restore loaded nothing: `clearMediaItems` and `setMediaItem` changed the queue later, after the handler's appends, so the queue was cut to one track and the seek pointed past its end. Both now change the queue at once | `IosAvPlayerAdapter.kt` | Built. Both loads now start |
+| The start position is applied when the item is ready, not on an item still loading (`LoadedTrack.startMs`) | `IosAvPlayerAdapter.kt` | Built. Not the cause of the stall below, kept as the safer order |
+| Info log lines: `Resolving`/`Resolved`, `<id> ready`, `Seek to`, and each byte range AVPlayer asks for | `IosAvPlayerAdapter.kt`, `IosAudioLoader.kt` | Built. They reach `Library/Caches/logs/app.log` |
+| `cancelAll()` now finishes each pending request with an error instead of only cancelling our job | `IosAudioLoader.kt` | Built 2026-12-08. On the simulator a restored song was ready 3 s after launch |
+| Every song was twice as long as it is, and the second half was silence (see "Solved" below). The player takes the length from the URL's `dur`, ends the item there (`forwardPlaybackEndTime`) and never seeks past it | `IosAvPlayerAdapter.kt`, `StreamUrls.kt` (`durationMsOfUrl`) | Built 2026-12-08, checked on the simulator |
+| The whole song is downloaded when its first byte is asked for, four 256 KB pieces at a time, and every read is answered from memory (see "Solved" below). Files over 64 MB keep the old on-demand reads. The stall watchdog counts a download that is still moving as progress | `IosAudioLoader.kt`, `IosAvPlayerAdapter.kt` | Built 2026-12-08, checked on the simulator |
+| `DEVELOPMENT_TEAM = 68L3Z3XBXQ` | `iosApp/iosApp.xcodeproj/project.pbxproj` | Device build signs with it |
+
+### Open problems
+
+1. **The Log in page is empty.** `PlatformWebView` on iOS is a placeholder (`expect/ui/Cookies.ios.kt`), so
+   there is no sign-in yet. It needs a WKWebView and its cookie store.
+2. **The Library sync row does nothing on iOS** (no crash). Expected: sync is not built for iOS.
+3. Not tested on the phone yet: the fixes above, 5 minutes with the screen locked, lock-screen controls,
+   calls, headphones, Airplane mode.
+4. Resolving a stream URL takes about 2 s per song on the phone, and 12 s for the first song after a cold
+   launch: 7 s went to the 403 check of the saved URL before a new one was extracted. Not looked into.
+5. The phone runs a Debug build. Kotlin/Native debug code is not optimized, so the UI is slower than a Release
+   build would be. No Release build has been made yet.
+
+### Solved on 2026-12-08
+
+- **No sound after scrubbing to the middle or the end, while the time kept moving.** AVFoundation reports
+  every YouTube audio file as twice its length: measured 514.67 s for a 257.34 s song. The file is a fragmented
+  MP4 whose header (`mvhd`, `tkhd`, `mdhd`) already states the full length, and AVFoundation adds the 26
+  fragments on top. The file itself has sound from start to end (decoded with `afconvert`, loudness checked
+  every 30 s). So the bar was twice as long as the song: its middle was the song's real end, and everything
+  after it was silence that AVPlayer played through. It also means each song was followed by a silence as long
+  as itself before the next one started. After the fix the bar reads 02:09 / -02:07 at its middle for that
+  song, and a seek to 249.6 s is followed by the next song 8 s later, once.
+- **A restored song took about two minutes to load after launch.** The restore loads the track twice; the
+  first load's pending request was dropped by `cancelAll()` without being finished, and AVFoundation held the
+  second asset's requests until it timed out. `cancelAll()` now finishes them.
+
+- **Songs took 7 to 15 s to start on the phone, and some restarted their load over and over.** Before it plays
+  a fragmented MP4, AVFoundation reads the header of every fragment, one request after another (about 25 for a
+  four-minute song). Each was a round trip to the CDN: 5 to 14 s between `Resolved` and `ready` in the phone's
+  log. Twice it passed 12 s, the stall watchdog took that for a stall and reloaded the song, which started the
+  same reads again. The loader now downloads the whole file up front (AVPlayer fetched all of it within
+  seconds anyway) and answers from memory. On the simulator `Resolved` to `ready` went from 2-3 s to about 1 s
+  for a 5.5 MB song; not measured on the phone yet.
+
+### How to pick this up
+
+- Simulator build (iPhone 13 mini only, UDID `8ACAD5F4-F02D-4396-B1E0-D69E27B7B2D9`):
+  `xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug -sdk iphonesimulator -destination id=<UDID> -derivedDataPath build/ios-derived build`
+- Phone build: same with `-destination 'generic/platform=iOS' -derivedDataPath build/ios-derived-device -allowProvisioningUpdates`,
+  then `xcrun devicectl device install app --device 00008110-000479E22611801E build/ios-derived-device/Build/Products/Debug-iphoneos/iosApp.app`.
+- Phone log: `xcrun devicectl device copy from --device 00008110-000479E22611801E --domain-type appDataContainer --domain-identifier com.baotrq.simpmusic --source Library/Caches/logs --destination <folder>`.
+- Kotlin's crash message goes to stderr, not the system log: `xcrun simctl launch --console-pty <UDID> com.baotrq.simpmusic > file`.
+- Debug-level log lines are not stored by iOS. Use `Logger.i` for anything that must be read afterwards.

@@ -3674,29 +3674,6 @@
             ]
         },
         {
-            "uniqueId": "com.charleskorn.kaml:kaml",
-            "artifactVersion": "0.79.0",
-            "name": "kaml",
-            "description": "YAML support for kotlinx.serialization",
-            "website": "https://github.com/charleskorn/kaml",
-            "developers": [
-                {
-                    "name": "Charles Korn"
-                }
-            ],
-            "scm": {
-                "connection": "scm:git:git://github.com/charleskorn/kaml.git",
-                "developerConnection": "scm:git:ssh://github.com:charleskorn/kaml.git",
-                "url": "https://github.com/charleskorn/kaml"
-            },
-            "licenses": [
-                "Apache-2.0"
-            ],
-            "funding": [
-                
-            ]
-        },
-        {
             "uniqueId": "com.eygraber:uri-kmp",
             "artifactVersion": "0.0.21",
             "name": "Uri KMP",
@@ -3836,7 +3813,7 @@
         },
         {
             "uniqueId": "com.github.maxrave-dev.PipePipeExtractor:PipePipeExtractor",
-            "artifactVersion": "27aac1e14e",
+            "artifactVersion": "bba8d84453",
             "name": "com.github.maxrave-dev.PipePipeExtractor:PipePipeExtractor",
             "description": "",
             "developers": [
@@ -3851,7 +3828,7 @@
         },
         {
             "uniqueId": "com.github.maxrave-dev.PipePipeExtractor:extractor",
-            "artifactVersion": "27aac1e14e",
+            "artifactVersion": "bba8d84453",
             "name": "com.github.maxrave-dev.PipePipeExtractor:extractor",
             "description": "",
             "developers": [
@@ -3866,7 +3843,7 @@
         },
         {
             "uniqueId": "com.github.maxrave-dev.PipePipeExtractor:timeago-parser",
-            "artifactVersion": "27aac1e14e",
+            "artifactVersion": "bba8d84453",
             "name": "com.github.maxrave-dev.PipePipeExtractor:timeago-parser",
             "description": "",
             "developers": [
@@ -3881,7 +3858,7 @@
         },
         {
             "uniqueId": "com.github.maxrave-dev:BravePipeExtractor",
-            "artifactVersion": "105aad96c7",
+            "artifactVersion": "991b158fee",
             "name": "NewPipe Extractor",
             "description": "A library for extracting data from streaming websites, used in NewPipe",
             "website": "https://github.com/TeamNewPipe/NewPipeExtractor",
@@ -3904,7 +3881,7 @@
         },
         {
             "uniqueId": "com.github.maxrave-dev:PipePipeExtractor",
-            "artifactVersion": "27aac1e14e",
+            "artifactVersion": "bba8d84453",
             "name": "com.github.maxrave-dev:PipePipeExtractor",
             "description": "",
             "developers": [
@@ -4102,6 +4079,21 @@
             "uniqueId": "com.google.android.gms:play-services-tasks",
             "artifactVersion": "18.4.1",
             "name": "play-services-tasks",
+            "description": "",
+            "developers": [
+                
+            ],
+            "licenses": [
+                "ASDKL"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
+            "uniqueId": "com.google.android.gms:play-services-wearable",
+            "artifactVersion": "20.0.1",
+            "name": "play-services-wearable",
             "description": "",
             "developers": [
                 
@@ -5827,6 +5819,32 @@
             ]
         },
         {
+            "uniqueId": "io.heapy.kotaml:kotaml",
+            "artifactVersion": "0.113.0",
+            "name": "kotaml",
+            "description": "YAML support for kotlinx.serialization",
+            "website": "https://github.com/Heapy/kotaml",
+            "developers": [
+                {
+                    "name": "Charles Korn"
+                },
+                {
+                    "name": "Ruslan Ibrahimau"
+                }
+            ],
+            "scm": {
+                "connection": "scm:git:git://github.com/Heapy/kotaml.git",
+                "developerConnection": "scm:git:ssh://github.com:Heapy/kotaml.git",
+                "url": "https://github.com/Heapy/kotaml"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
             "uniqueId": "io.insert-koin:koin-android",
             "artifactVersion": "4.2.2",
             "name": "Koin",
@@ -6599,7 +6617,7 @@
         },
         {
             "uniqueId": "it.krzeminski:snakeyaml-engine-kmp",
-            "artifactVersion": "3.1.1",
+            "artifactVersion": "5.0.0",
             "name": "SnakeYAML Engine KMP",
             "description": "SnakeYAML Engine KMP is a YAML 1.2 processor for Kotlin Multiplatform",
             "website": "https://github.com/krzema12/snakeyaml-engine-kmp/",
@@ -8275,6 +8293,28 @@
             ]
         },
         {
+            "uniqueId": "org.jetbrains.kotlinx:kotlinx-coroutines-play-services",
+            "artifactVersion": "1.11.0",
+            "name": "kotlinx-coroutines-play-services",
+            "description": "Coroutines support libraries for Kotlin",
+            "website": "https://github.com/Kotlin/kotlinx.coroutines",
+            "developers": [
+                {
+                    "name": "JetBrains Team",
+                    "organisationUrl": "https://www.jetbrains.com"
+                }
+            ],
+            "scm": {
+                "url": "https://github.com/Kotlin/kotlinx.coroutines"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
             "uniqueId": "org.jetbrains.kotlinx:kotlinx-coroutines-slf4j",
             "artifactVersion": "1.11.0",
             "name": "kotlinx-coroutines-slf4j",
@@ -8660,7 +8700,7 @@
         },
         {
             "uniqueId": "org.jsoup:jsoup",
-            "artifactVersion": "1.23.2",
+            "artifactVersion": "1.24.1",
             "name": "jsoup Java HTML Parser",
             "description": "jsoup is a Java library that simplifies working with real-world HTML and XML. It offers an easy-to-use API for URL fetching, data parsing, extraction, and manipulation using DOM API methods, CSS, and xpath selectors. jsoup implements the WHATWG HTML5 specification, and parses HTML to the same DOM as modern browsers.",
             "website": "https://jsoup.org/",
@@ -8752,6 +8792,144 @@
             ]
         },
         {
+            "uniqueId": "org.kotlincrypto.core:common",
+            "artifactVersion": "0.5.3",
+            "name": "KotlinCrypto Core Common",
+            "description": "Common core cryptography components",
+            "website": "https://github.com/KotlinCrypto/core/",
+            "developers": [
+                {
+                    "name": "Kotlin Crypto"
+                }
+            ],
+            "scm": {
+                "connection": "scm:git:git://github.com/KotlinCrypto/core.git",
+                "developerConnection": "scm:git:ssh://git@github.com/KotlinCrypto/core.git",
+                "url": "https://github.com/KotlinCrypto/core/"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
+            "uniqueId": "org.kotlincrypto.core:digest",
+            "artifactVersion": "0.5.3",
+            "name": "KotlinCrypto Digest Abstraction",
+            "description": "Core component for creating Digests",
+            "website": "https://github.com/KotlinCrypto/core/",
+            "developers": [
+                {
+                    "name": "Kotlin Crypto"
+                }
+            ],
+            "scm": {
+                "connection": "scm:git:git://github.com/KotlinCrypto/core.git",
+                "developerConnection": "scm:git:ssh://git@github.com/KotlinCrypto/core.git",
+                "url": "https://github.com/KotlinCrypto/core/"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
+            "uniqueId": "org.kotlincrypto.core:mac",
+            "artifactVersion": "0.5.3",
+            "name": "KotlinCrypto Message Authentication Code Abstraction",
+            "description": "Core component for creating Macs",
+            "website": "https://github.com/KotlinCrypto/core/",
+            "developers": [
+                {
+                    "name": "Kotlin Crypto"
+                }
+            ],
+            "scm": {
+                "connection": "scm:git:git://github.com/KotlinCrypto/core.git",
+                "developerConnection": "scm:git:ssh://git@github.com/KotlinCrypto/core.git",
+                "url": "https://github.com/KotlinCrypto/core/"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
+            "uniqueId": "org.kotlincrypto.hash:sha2",
+            "artifactVersion": "0.5.3",
+            "name": "KotlinCrypto SHA-224, SHA-256, SHA-384, SHA-512, SHA-512/t",
+            "description": "SHA-224, SHA-256, SHA-384, SHA-512, SHA-512/t",
+            "website": "https://github.com/KotlinCrypto/hash/",
+            "developers": [
+                {
+                    "name": "Kotlin Crypto"
+                }
+            ],
+            "scm": {
+                "connection": "scm:git:git://github.com/KotlinCrypto/hash.git",
+                "developerConnection": "scm:git:ssh://git@github.com/KotlinCrypto/hash.git",
+                "url": "https://github.com/KotlinCrypto/hash/"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
+            "uniqueId": "org.kotlincrypto.macs:hmac",
+            "artifactVersion": "0.5.3",
+            "name": "KotlinCrypto Hash-based Message Authentication Code",
+            "description": "Component for creating Hmac implementations",
+            "website": "https://github.com/KotlinCrypto/MACs/",
+            "developers": [
+                {
+                    "name": "Kotlin Crypto"
+                }
+            ],
+            "scm": {
+                "connection": "scm:git:git://github.com/KotlinCrypto/MACs.git",
+                "developerConnection": "scm:git:ssh://git@github.com/KotlinCrypto/MACs.git",
+                "url": "https://github.com/KotlinCrypto/MACs/"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
+            "uniqueId": "org.kotlincrypto.macs:hmac-sha2",
+            "artifactVersion": "0.5.3",
+            "name": "KotlinCrypto HmacSHA224, HmacSHA256, HmacSHA384, HmacSHA512, HmacSHA512/t,",
+            "description": "HmacSHA224, HmacSHA256, HmacSHA384, HmacSHA512, and HmacSHA512/t Message Authentication",
+            "website": "https://github.com/KotlinCrypto/MACs/",
+            "developers": [
+                {
+                    "name": "Kotlin Crypto"
+                }
+            ],
+            "scm": {
+                "connection": "scm:git:git://github.com/KotlinCrypto/MACs.git",
+                "developerConnection": "scm:git:ssh://git@github.com/KotlinCrypto/MACs.git",
+                "url": "https://github.com/KotlinCrypto/MACs/"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
             "uniqueId": "org.mozilla:rhino",
             "artifactVersion": "1.8.1",
             "name": "rhino",
@@ -8830,7 +9008,7 @@
         },
         {
             "uniqueId": "org.simpmusic.gemini-kotlin:openai-client",
-            "artifactVersion": "4.0.2",
+            "artifactVersion": "4.2.0",
             "name": "OpenAI API Kotlin Client",
             "description": "Fork for Gemini",
             "website": "https://github.com/maxrave-dev/gemini-kotlin",
@@ -8853,7 +9031,7 @@
         },
         {
             "uniqueId": "org.simpmusic.gemini-kotlin:openai-core",
-            "artifactVersion": "4.0.2",
+            "artifactVersion": "4.2.0",
             "name": "OpenAI API Kotlin Client Core",
             "description": "Fork for Gemini",
             "website": "https://github.com/maxrave-dev/gemini-kotlin",
