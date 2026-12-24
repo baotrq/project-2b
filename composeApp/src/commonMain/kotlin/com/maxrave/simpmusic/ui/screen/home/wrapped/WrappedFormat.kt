@@ -1,5 +1,12 @@
 package com.maxrave.simpmusic.ui.screen.home.wrapped
 
+import com.maxrave.simpmusic.viewModel.WrappedPeriod
+import com.maxrave.simpmusic.ui.screen.home.analytics.monthFullName
+import simpmusic.composeapp.generated.resources.wrapped_year
+import simpmusic.composeapp.generated.resources.wrapped_recap_month_year
+import simpmusic.composeapp.generated.resources.Res
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.StringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.intl.Locale
 import com.maxrave.simpmusic.viewModel.WrappedListeningBand
@@ -109,3 +116,22 @@ private fun groupingSeparatorFor(language: String): Char =
         "de", "es", "it", "nl", "pt", "id", "tr", "vi", "da", "ca", "ro", "el", "sr", "hr", "sl", "az", "uk", "ru", "bg", "cs", "sk", "pl", "hu", "fi", "sv", "nb", "no", "lv", "lt", "et" -> '.'
         else -> ','
     }
+
+/** What a period is called on its own: `2026`, or the month's name. */
+@Composable
+fun WrappedPeriod.shortName(): String = month?.let { monthFullName(it) } ?: year.toString()
+
+/** What the reel calls itself: `Wrapped 2026`, or `Recap November 2026` for a month. */
+@Composable
+fun WrappedPeriod.title(): String =
+    if (month == null) {
+        stringResource(Res.string.wrapped_year, year.toString())
+    } else {
+        stringResource(Res.string.wrapped_recap_month_year, shortName(), year.toString())
+    }
+
+/** The wording that names the span it covers: [year]'s for a year, [month]'s for a month's recap. */
+fun WrappedPeriod.wording(
+    year: StringResource,
+    month: StringResource,
+): StringResource = if (this.month == null) year else month

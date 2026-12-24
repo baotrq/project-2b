@@ -1,6 +1,6 @@
 package com.maxrave.simpmusic
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.DisposableEffect
@@ -509,7 +509,9 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                     }
                 }
             }
-            Column(modifier = Modifier.fillMaxSize()) {
+            // A Box, not a Column: App() draws overlays beside its Scaffold (the avatar popup, the name
+            // card), and in a Column the Scaffold would leave them no height.
+            Box(modifier = Modifier.fillMaxSize()) {
                 val context = LocalPlatformContext.current
                 setSingletonImageLoaderFactory {
                     lateinit var imageLoader: ImageLoader

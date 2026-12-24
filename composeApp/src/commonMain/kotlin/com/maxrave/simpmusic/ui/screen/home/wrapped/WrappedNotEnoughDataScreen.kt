@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.screen.home.wrapped
 
+import simpmusic.composeapp.generated.resources.wrapped_not_enough_month_body
+import simpmusic.composeapp.generated.resources.wrapped_not_enough_month_title
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,7 +43,7 @@ import simpmusic.composeapp.generated.resources.wrapped_not_enough_title
 import simpmusic.composeapp.generated.resources.wrapped_open_analytics
 
 /**
- * What the reel shows when the year is too thin to say anything true.
+ * What the reel shows when the year, or the month, is too thin to say anything true.
  *
  * Drawn inside the reel's own theme rather than the app's, because this is still Wrapped — the
  * user arrived expecting the event, and handing them a differently-coloured error page would read
@@ -98,12 +100,12 @@ fun WrappedNotEnoughDataScreen(
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = stringResource(Res.string.wrapped_not_enough_title),
+                text = stringResource(state.period.wording(Res.string.wrapped_not_enough_title, Res.string.wrapped_not_enough_month_title)),
                 style = MaterialTheme.typography.titleLarge,
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = notEnoughBody(state.activeDays),
+                text = notEnoughBody(state),
                 style = MaterialTheme.typography.bodyMedium,
             )
 
@@ -146,9 +148,9 @@ fun WrappedNotEnoughDataScreen(
  * emphasis rather than a broken sentence.
  */
 @Composable
-private fun notEnoughBody(activeDays: Int): AnnotatedString {
-    val days = stringResource(Res.string.wrapped_not_enough_days, formatCount(activeDays))
-    val sentence = stringResource(Res.string.wrapped_not_enough_body, days)
+private fun notEnoughBody(state: WrappedUiState.NotEnoughData): AnnotatedString {
+    val days = stringResource(Res.string.wrapped_not_enough_days, formatCount(state.activeDays))
+    val sentence = stringResource(state.period.wording(Res.string.wrapped_not_enough_body, Res.string.wrapped_not_enough_month_body), days)
     val start = sentence.indexOf(days)
     val emphasis = MaterialTheme.colorScheme.onSurface
     return buildAnnotatedString {
@@ -164,7 +166,7 @@ private fun notEnoughBody(activeDays: Int): AnnotatedString {
     }
 }
 
-/** How far through the month of listening Wrapped needs before it will say anything. */
+/** How far through the listening Wrapped needs before it will say anything. */
 @Composable
 private fun WrappedDaysProgress(
     activeDays: Int,

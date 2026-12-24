@@ -1140,9 +1140,9 @@ fun SearchScreen(
                         // shared links, so it plays or opens straight away instead of being
                         // searched for as text. Anything else falls through to a normal search.
                         val deepLink = query.toAppDeepLinkOrNull()
-                        if (ImportLink.isSpotify(query)) {
-                            // A Spotify playlist cannot be opened as it is; its tracks first have to
-                            // be found on YouTube Music, which is what the import screen does.
+                        if (ImportLink.needsImport(query)) {
+                            // A Spotify or Apple Music playlist cannot be opened as it is; its tracks
+                            // first have to be found on YouTube Music, which the import screen does.
                             focusManager.clearFocus()
                             navController.navigate(ImportPlaylistDestination(query.trim()))
                         } else if (deepLink != null) {

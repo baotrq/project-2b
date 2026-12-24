@@ -1,5 +1,8 @@
 package com.maxrave.simpmusic.ui.screen.home
 
+import com.maxrave.simpmusic.ui.component.AccountPopup
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Rect
 import com.maxrave.simpmusic.ui.component.YourPlaylistsShelf
 import com.maxrave.simpmusic.ui.component.ForkUpdateDialog
 import com.maxrave.simpmusic.ui.component.DonatePrompt
@@ -34,13 +37,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -55,13 +58,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -167,9 +166,7 @@ import com.maxrave.simpmusic.ui.icon.Settings
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.MoodDestination
-import com.maxrave.simpmusic.ui.icon.Notifications
 import com.maxrave.simpmusic.ui.icon.Person
-import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
@@ -241,10 +238,8 @@ import simpmusic.composeapp.generated.resources.greeting_night_4
 import simpmusic.composeapp.generated.resources.guest
 import simpmusic.composeapp.generated.resources.let_s_pick_a_playlist_for_you
 import simpmusic.composeapp.generated.resources.let_s_start_with_a_radio
-import simpmusic.composeapp.generated.resources.log_in_to_YouTube
 import simpmusic.composeapp.generated.resources.log_in_warning
 import simpmusic.composeapp.generated.resources.mood
-import simpmusic.composeapp.generated.resources.notification
 import simpmusic.composeapp.generated.resources.party
 import simpmusic.composeapp.generated.resources.play_all
 import simpmusic.composeapp.generated.resources.quick_picks
@@ -1176,7 +1171,7 @@ fun HomeTopAppBar(
             ),
         navigationIcon = {
             Box(Modifier.padding(start = 16.dp, end = 4.dp)) {
-                HomeAccountButton(accountName = accountName, thumbnailUrl = accountThumbnail, navController = navController)
+                HomeAccountButton(accountName = accountName, thumbnailUrl = accountThumbnail)
             }
         },
         title = {
@@ -1264,105 +1259,41 @@ private fun chipFadeStops(
 
 private const val CHIP_FADE_STEPS = 24
 
-/**
- * The avatar at the start of Home's header. It opens a menu showing who is signed in and the
- * greeting the old app bar used to show. Signed out, the avatar is a person glyph and the menu
- * offers the log-in.
- */
+/** The avatar at the start of Home's header. It opens [AccountPopup], which grows out of it. */
 @Composable
 private fun HomeAccountButton(
     accountName: String?,
     thumbnailUrl: String?,
-    navController: NavController,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
+    var bounds by remember { mutableStateOf(Rect.Zero) }
     // Sign-out blanks the stored account name, so a blank name is the signed-out state.
     val signedIn = !accountName.isNullOrBlank()
-    val displayName = if (signedIn) accountName.orEmpty() else stringResource(Res.string.guest)
-    val hour = remember { now().time.hour }
-    val greeting =
-        stringResource(
-            when (hour) {
-                in 6..12 -> Res.string.good_morning
-                in 13..17 -> Res.string.good_afternoon
-                in 18..23 -> Res.string.good_evening
-                else -> Res.string.good_night
-            },
-        )
-    Box {
-        AccountAvatar(
-            signedIn = signedIn,
-            thumbnailUrl = thumbnailUrl,
-            // The Create pill's height, as Apple sizes an avatar like the glass buttons beside it.
-            size = 44.dp,
-            contentDescription = displayName,
-            modifier = Modifier.clickable { menuOpen = true },
-        )
-        DropdownMenu(
-            expanded = menuOpen,
-            onDismissRequest = { menuOpen = false },
-            // The draft's 280dp (also Material's widest menu item) instead of wrapping its content,
-            // which left the menu as narrow as its longest row. Capped, not fixed: a window narrower
-            // than that gets a menu as wide as the window instead of one that runs off it.
-            modifier =
-                Modifier
-                    .widthIn(max = 280.dp)
-                    .fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                AccountAvatar(
-                    signedIn = signedIn,
-                    thumbnailUrl = thumbnailUrl,
-                    size = 40.dp,
-                    contentDescription = null,
-                )
-                Column {
-                    Text(text = displayName, style = typo().titleSmall, maxLines = 1)
-                    Text(text = greeting, style = typo().bodySmall)
-                }
-            }
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.notification), style = typo().bodyMedium) },
-                leadingIcon = { Icon(SimpIcons.Notifications, contentDescription = null) },
-                onClick = {
-                    menuOpen = false
-                    navController.navigate(NotificationDestination)
-                },
-            )
-            if (!signedIn) {
-                Button(
-                    onClick = {
-                        menuOpen = false
-                        navController.navigate(LoginDestination)
-                    },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                ) {
-                    Text(stringResource(Res.string.log_in_to_YouTube), color = LocalContentColor.current)
-                }
-            }
-        }
-    }
+    AccountAvatar(
+        signedIn = signedIn,
+        thumbnailUrl = thumbnailUrl,
+        // The Create pill's height, as Apple sizes an avatar like the glass buttons beside it.
+        size = 44.dp,
+        contentDescription = if (signedIn) accountName else stringResource(Res.string.guest),
+        modifier =
+            Modifier
+                .onGloballyPositioned { bounds = it.boundsInRoot() }
+                // The popup draws the avatar while it is away from here.
+                .graphicsLayer { alpha = if (AccountPopup.isOpen) 0f else 1f }
+                .clickable { AccountPopup.open(bounds, accountName, thumbnailUrl) },
+    )
 }
 
+/** The signed-in account's picture, or a person glyph. A null [size] fills whatever it is given. */
 @Composable
-private fun AccountAvatar(
+internal fun AccountAvatar(
     signedIn: Boolean,
     thumbnailUrl: String?,
-    size: Dp,
+    size: Dp?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
     val avatarModifier =
-        Modifier
-            .size(size)
+        (if (size != null) Modifier.size(size) else Modifier.fillMaxSize())
             .clip(CircleShape)
             .then(modifier)
     if (signedIn && !thumbnailUrl.isNullOrBlank()) {
@@ -1390,7 +1321,7 @@ private fun AccountAvatar(
                 imageVector = SimpIcons.Person,
                 contentDescription = contentDescription,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(size * 0.6f),
+                modifier = Modifier.fillMaxSize(0.6f),
             )
         }
     }

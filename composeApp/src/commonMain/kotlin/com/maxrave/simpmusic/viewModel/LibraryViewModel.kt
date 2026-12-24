@@ -29,6 +29,7 @@ import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.isRadioPlaylistId
+import com.maxrave.simpmusic.ui.component.IMPORT_BANNER_DISMISSED_KEY
 import com.maxrave.simpmusic.ui.screen.home.analytics.monthFullNameResource
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
@@ -116,6 +117,17 @@ class LibraryViewModel(
     private val _listCanvasSong: MutableStateFlow<LocalResource<List<SongEntity>>> =
         MutableStateFlow(LocalResource.Loading())
     val listCanvasSong: StateFlow<LocalResource<List<SongEntity>>> get() = _listCanvasSong.asStateFlow()
+
+    /** False until the stored choice is read, so a banner closed earlier does not flash up first. */
+    val importBannerVisible: StateFlow<Boolean> =
+        dataStoreManager
+            .getString(IMPORT_BANNER_DISMISSED_KEY)
+            .map { it != "1" }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun dismissImportBanner() {
+        viewModelScope.launch { dataStoreManager.putString(IMPORT_BANNER_DISMISSED_KEY, "1") }
+    }
 
     /**
      * The months the Wrapped tab offers a recap for, newest first.

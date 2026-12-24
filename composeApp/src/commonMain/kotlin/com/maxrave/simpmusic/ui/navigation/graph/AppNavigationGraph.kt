@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.navigation.graph
 
+import androidx.navigation.toRoute
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -101,17 +102,18 @@ fun AppNavigationGraph(
                 )
             }
         }
-        // Reached only from the Analytics screen's entry banner, so it inherits that screen's
-        // gate on local tracking. ForceDarkContent for a different reason than Analytics: the reel
+        // Reached from the entry banners and the name card in Settings, which all check local
+        // tracking first. ForceDarkContent for a different reason than Analytics: the reel
         // is drawn on its own near-black ground whatever the user's theme is, because it is an
         // event and because every card is also a share image that has to survive leaving the app.
-        composable<WrappedDestination> {
+        composable<WrappedDestination> { entry ->
             ForceDarkContent {
                 WrappedScreen(
                     navController = navController,
+                    period = entry.toRoute<WrappedDestination>().period,
                     hideNavBar = hideNavBar,
                     // Deliberately not the fullscreen player's `showNavBar(true)` + open sheet:
-                    // leaving the reel goes back to Analytics, and raising the Now Playing sheet
+                    // leaving the reel goes back to where it was opened, and raising the Now Playing sheet
                     // over it would be a screen the user never asked for.
                     showNavBar = { showNavBar(false) },
                 )

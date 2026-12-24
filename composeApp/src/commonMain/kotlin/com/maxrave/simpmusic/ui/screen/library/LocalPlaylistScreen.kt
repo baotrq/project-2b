@@ -347,8 +347,8 @@ fun LocalPlaylistScreen(
         }
     }
 
-    val isSpotifyImport by viewModel.isSpotifyImport.collectAsStateWithLifecycle()
-    LaunchedEffect(key1 = id) { viewModel.checkSpotifyImport(id) }
+    val importedFrom by viewModel.importedFrom.collectAsStateWithLifecycle()
+    LaunchedEffect(key1 = id) { viewModel.checkImportSource(id) }
 
     LaunchedEffect(key1 = id) {
         if (id != uiState.id) {
@@ -1549,7 +1549,8 @@ fun LocalPlaylistScreen(
                 viewModel.deletePlaylist(uiState.id)
                 navController.navigateUp()
             },
-            onResyncSpotify = if (isSpotifyImport) ({ viewModel.resyncSpotify(uiState.id) }) else null,
+            importedFrom = importedFrom,
+            onResync = { viewModel.resyncImport(uiState.id) },
         )
     }
     if (showSyncAlertDialog) {

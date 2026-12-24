@@ -1,7 +1,9 @@
 package com.maxrave.simpmusic.expect.ui
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
+import android.os.Message
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -12,6 +14,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.TextView
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,8 +66,10 @@ actual fun PlatformWebView(
     initUrl: String,
     aboveContent: @Composable (BoxScope.() -> Unit),
     clearCookies: Boolean,
+    allowPopups: Boolean,
     onPageFinished: (String) -> Unit,
 ) {
+    var popup by remember { mutableStateOf<WebView?>(null) }
     // Once per visit: Retry rebuilds the WebView, and clearing again would drop a sign-in that
     // finished before the renderer was killed.
     val cookiesCleared = remember { AtomicBoolean(false) }
@@ -92,6 +98,7 @@ actual fun PlatformWebView(
                 }
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            if (allowPopups) allowPopups(onOpen = { popup = it }, onClose = { popup = null })
 
             // Runs inside the factory, so after ManagedWebView's startup has finished.
             if (clearCookies && cookiesCleared.compareAndSet(false, true)) {
@@ -99,8 +106,71 @@ actual fun PlatformWebView(
             }
             loadUrl(initUrl)
         }
+        popup?.let { window ->
+            key(window) {
+                AndroidView(
+                    factory = { window },
+                    onRelease = { it.destroy() },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                BackHandler { if (window.canGoBack()) window.goBack() else popup = null }
+            }
+        }
         aboveContent()
     }
+}
+
+/** Lets the page open windows, each one a WebView of its own that [onOpen] is given to show. */
+@SuppressLint("SetJavaScriptEnabled")
+private fun WebView.allowPopups(
+    onOpen: (WebView) -> Unit,
+    onClose: () -> Unit,
+) {
+    acceptSignInWindows()
+    webChromeClient =
+        object : WebChromeClient() {
+            override fun onCreateWindow(
+                view: WebView,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: Message,
+            ): Boolean {
+                val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+                val window =
+                    WebView(view.context).apply {
+                        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        acceptSignInWindows()
+                        // Without a client of its own a link in the window would leave for the browser.
+                        webViewClient =
+                            object : WebViewClient() {
+                                override fun onRenderProcessGone(
+                                    view: WebView,
+                                    detail: RenderProcessGoneDetail,
+                                ): Boolean = handleRendererGone(detail, onClose)
+                            }
+                        webChromeClient =
+                            object : WebChromeClient() {
+                                override fun onCloseWindow(window: WebView) = onClose()
+                            }
+                    }
+                onOpen(window)
+                transport.webView = window
+                resultMsg.sendToTarget()
+                return true
+            }
+        }
+}
+
+private fun WebView.acceptSignInWindows() {
+    settings.javaScriptCanOpenWindowsAutomatically = true
+    settings.setSupportMultipleWindows(true)
+    // Named as the phone's browser rather than an embedded one, the way Mochy Music signs in.
+    settings.userAgentString = settings.userAgentString.replace("; wv", "").replace(Regex("""\s?Version/\d+(\.\d+)*"""), "")
+    // The window signs in on another host and hands the result back to the page that opened it.
+    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 }
 
 @Composable

@@ -16,12 +16,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.atTime
 
 /**
- * The whole Wrapped reel for one calendar year, composed once.
+ * The whole Wrapped reel for a [WrappedPeriod], composed once.
  *
  * Every figure the ten cards print is derived here rather than inside a card, so two cards showing
  * the same number cannot disagree about it. The arithmetic itself is almost all already done by
@@ -35,45 +34,52 @@ class WrappedViewModel(
     private val artistRepository: ArtistRepository,
     private val albumRepository: AlbumRepository,
 ) : BaseViewModel() {
+    private val reels = mutableMapOf<WrappedPeriod, StateFlow<WrappedUiState>>()
+
+    /** The year's reel, which the entry cards point at. */
+    val uiState: StateFlow<WrappedUiState> get() = reel(WrappedPeriod.yearFor(now().date))
+
     /**
      * Composed on the first collector, then held.
      *
      * [SharingStarted.Lazily] rather than an eager `init`: the Analytics screen holds an instance
      * only to decide whether its Wrapped entry has anything to point at, and composing a year is
      * two full-range scans plus, for an artist never stored locally, a network round trip. Nothing
-     * pays that until something is watching, and Lazily never restarts, so the year is composed
+     * pays that until something is watching, and Lazily never restarts, so each period is composed
      * once per instance however often the screen comes and goes.
      */
-    val uiState: StateFlow<WrappedUiState> =
-        flow { emit(composeYear(now().date.year)) }
-            .stateIn(viewModelScope, SharingStarted.Lazily, WrappedUiState.Loading)
+    fun reel(period: WrappedPeriod): StateFlow<WrappedUiState> =
+        reels.getOrPut(period) {
+            flow { emit(compose(period)) }.stateIn(viewModelScope, SharingStarted.Lazily, WrappedUiState.Loading)
+        }
 
-    private suspend fun composeYear(year: Int): WrappedUiState {
-        val (start, end) = yearRange(year)
+    private suspend fun compose(period: WrappedPeriod): WrappedUiState {
+        val start = period.start
+        val end = period.end
         val stats = analyticsRepository.getPeriodStats(start, end)
-        if (stats.activeDays < WrappedYear.REQUIRED_ACTIVE_DAYS) {
+        if (stats.activeDays < period.requiredActiveDays) {
             return WrappedUiState.NotEnoughData(
-                year = year,
+                period = period,
                 activeDays = stats.activeDays,
-                requiredDays = WrappedYear.REQUIRED_ACTIVE_DAYS,
+                requiredDays = period.requiredActiveDays,
             )
         }
 
-        val (previousStart, previousEnd) = yearRange(year - 1)
+        val previousStart = period.previous.start
+        val previousEnd = period.previous.end
         // Null rather than an empty snapshot: card 08 draws this as its second polygon, and five
         // axes collapsed on the origin read as a real measurement of a year that never happened.
         val previousStats =
             analyticsRepository.getPeriodStats(previousStart, previousEnd).takeIf { !it.isEmpty }
 
-        // Share of the year's plays that could be dated at all. The chart below is drawn from those
+        // Share of the period's plays that could be dated at all. The chart below is drawn from those
         // plays only, so this is both the gate and the caveat card 09 prints.
         val decadeCoverage = if (stats.plays > 0) stats.datedPlays / stats.plays.toFloat() else 0f
         val showDecades = decadeCoverage >= WrappedYear.DECADE_COVERAGE_FLOOR
 
         return WrappedUiState.Ready(
             WrappedYear(
-                year = year,
-                daysInYear = LocalDate(year, 12, 31).dayOfYear,
+                period = period,
                 stats = stats,
                 previousStats = previousStats,
                 topTracks = topTracksOf(start, end),
@@ -88,16 +94,6 @@ class WrappedViewModel(
             ),
         )
     }
-
-    /**
-     * The whole calendar year, local, inclusive at both ends.
-     *
-     * `end` is the last second of 31 December rather than the first of 1 January, because every
-     * range query underneath matches with `BETWEEN` — an exclusive end would drop the last day.
-     * The Analytics screen's own ranges are built the same way.
-     */
-    private fun yearRange(year: Int): Pair<LocalDateTime, LocalDateTime> =
-        LocalDate(year, 1, 1).atTime(0, 0) to LocalDate(year, 12, 31).atTime(23, 59, 59)
 
     private suspend fun topTracksOf(
         start: LocalDateTime,
@@ -123,8 +119,8 @@ class WrappedViewModel(
         previousStart: LocalDateTime,
         previousEnd: LocalDateTime,
     ): List<WrappedArtist> {
-        // Last year goes through the SAME query, so "first" means the same thing in both years —
-        // a badge claiming two years running is only true if the two rankings were built alike.
+        // The period before goes through the SAME query, so "first" means the same thing in both —
+        // a badge claiming two running is only true if the two rankings were built alike.
         val previousTopChannelId =
             analyticsRepository
                 .queryTopArtistsWithTimeInRange(startTimestamp = previousStart, endTimestamp = previousEnd)
@@ -142,10 +138,10 @@ class WrappedViewModel(
                     artist = artist,
                     playCount = row.playCount,
                     listenedSeconds = row.totalListeningTime,
-                    // First in BOTH years, nothing looser. "Somewhere in last year's top five"
+                    // First in BOTH, nothing looser. "Somewhere in last year's top five"
                     // is close to a certainty for this year's number one, and a badge that is
                     // nearly always true says nothing.
-                    wasTopArtistLastYear = index == 0 && previousTopChannelId == row.channelId,
+                    wasTopArtistBefore = index == 0 && previousTopChannelId == row.channelId,
                 )
             }
     }

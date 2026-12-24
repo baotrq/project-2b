@@ -159,7 +159,7 @@ class LibraryDynamicPlaylistViewModel(
      * was played.
      *
      * The month's bounds are local wall-clock and inclusive at both ends, matching
-     * `WrappedViewModel.yearRange`: the query underneath matches with `BETWEEN`, so ending at
+     * `WrappedPeriod.end`: the query underneath matches with `BETWEEN`, so ending at
      * midnight on the 1st of the next month would drop the last day of this one.
      */
     fun getMonthlyRecapSong(recap: LibraryDynamicPlaylistType.MonthlyRecap) {

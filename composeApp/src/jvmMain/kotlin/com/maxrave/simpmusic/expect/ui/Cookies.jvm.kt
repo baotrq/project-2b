@@ -46,6 +46,7 @@ actual fun PlatformWebView(
     initUrl: String,
     aboveContent: @Composable (BoxScope.() -> Unit),
     clearCookies: Boolean,
+    allowPopups: Boolean,
     onPageFinished: (String) -> Unit,
 ) {
     Box(

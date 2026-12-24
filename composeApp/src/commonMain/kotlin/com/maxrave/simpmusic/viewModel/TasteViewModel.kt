@@ -324,7 +324,7 @@ class TasteViewModel(
 
     companion object {
         /** The same bar Wrapped sets before it says anything about a listener. */
-        const val REQUIRED_ACTIVE_DAYS = WrappedYear.REQUIRED_ACTIVE_DAYS
+        const val REQUIRED_ACTIVE_DAYS = 30
 
         private const val WINDOW_DAYS = 365
         private const val TOP_ARTISTS = 25

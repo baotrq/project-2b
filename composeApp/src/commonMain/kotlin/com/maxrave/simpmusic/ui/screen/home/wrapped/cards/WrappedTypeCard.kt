@@ -1,5 +1,10 @@
 package com.maxrave.simpmusic.ui.screen.home.wrapped.cards
 
+import simpmusic.composeapp.generated.resources.wrapped_archetype_devotee_month_desc
+import simpmusic.composeapp.generated.resources.wrapped_archetype_regular_month_desc
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wording
+import com.maxrave.simpmusic.ui.screen.home.wrapped.shortName
+import com.maxrave.simpmusic.viewModel.WrappedPeriod
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -112,7 +117,7 @@ fun WrappedTypeCard(
         }
 
         Column(Modifier.padding(horizontal = WrappedTokens.ScreenPadding)) {
-            RadarLegend(year = wrapped.year, hasPrevious = previous != null)
+            RadarLegend(period = wrapped.period, hasPrevious = previous != null)
             Spacer(Modifier.height(12.dp))
             Text(
                 text = "$theWord\n$archetypeName",
@@ -128,7 +133,7 @@ fun WrappedTypeCard(
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = stringResource(wrapped.archetype.descRes(), archetypeFigure(wrapped)),
+                text = stringResource(wrapped.archetype.descRes(wrapped.period), archetypeFigure(wrapped)),
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 1.55.em),
             )
         }
@@ -226,7 +231,7 @@ private fun FingerprintRadar(
  */
 @Composable
 private fun RadarLegend(
-    year: Int,
+    period: WrappedPeriod,
     hasPrevious: Boolean,
 ) {
     val legendStyle = MaterialTheme.typography.bodySmall
@@ -243,7 +248,7 @@ private fun RadarLegend(
                     .clip(RoundedCornerShape(2.dp))
                     .background(MaterialTheme.colorScheme.primary),
             )
-            Text(text = "$year", style = legendStyle)
+            Text(text = period.shortName(), style = legendStyle)
         }
         if (hasPrevious) {
             Row(
@@ -262,7 +267,7 @@ private fun RadarLegend(
                             ),
                     )
                 }
-                Text(text = "${year - 1}", style = legendStyle)
+                Text(text = period.previous.shortName(), style = legendStyle)
             }
         } else {
             Text(text = stringResource(Res.string.analytics_no_previous), style = legendStyle)
@@ -280,7 +285,7 @@ private fun RadarLegend(
 @Composable
 private fun archetypeFigure(wrapped: WrappedYear): String {
     val stats = wrapped.stats
-    val activeShare = stats.activeDays.toFloat() / wrapped.daysInYear.coerceAtLeast(1)
+    val activeShare = stats.activeDays.toFloat() / wrapped.period.days
     return when (wrapped.archetype) {
         WrappedArchetype.THE_REGULAR -> formatPercent(activeShare)
         WrappedArchetype.THE_EXPLORER -> formatPercent(stats.fingerprint.discovery)
@@ -299,12 +304,14 @@ private fun WrappedArchetype.nameRes(): StringResource =
         WrappedArchetype.THE_DEEP_DIVER -> Res.string.wrapped_archetype_deep_diver
     }
 
-private fun WrappedArchetype.descRes(): StringResource =
+private fun WrappedArchetype.descRes(period: WrappedPeriod): StringResource =
     when (this) {
-        WrappedArchetype.THE_REGULAR -> Res.string.wrapped_archetype_regular_desc
+        WrappedArchetype.THE_REGULAR ->
+            period.wording(Res.string.wrapped_archetype_regular_desc, Res.string.wrapped_archetype_regular_month_desc)
         WrappedArchetype.THE_EXPLORER -> Res.string.wrapped_archetype_explorer_desc
         WrappedArchetype.THE_OMNIVORE -> Res.string.wrapped_archetype_omnivore_desc
-        WrappedArchetype.THE_DEVOTEE -> Res.string.wrapped_archetype_devotee_desc
+        WrappedArchetype.THE_DEVOTEE ->
+            period.wording(Res.string.wrapped_archetype_devotee_desc, Res.string.wrapped_archetype_devotee_month_desc)
         WrappedArchetype.THE_DEEP_DIVER -> Res.string.wrapped_archetype_deep_diver_desc
     }
 

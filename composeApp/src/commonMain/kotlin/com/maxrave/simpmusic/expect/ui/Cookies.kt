@@ -36,6 +36,9 @@ expect fun PlatformWebView(
     // Wipes WebView cookies just before initUrl loads. Done here rather than by the caller because
     // touching CookieManager before the WebView has started loads WebView on the main thread.
     clearCookies: Boolean = false,
+    // For sign-ins that run in a window of their own (Apple's): the page may open one, which is shown
+    // over it until it closes itself or Back closes it.
+    allowPopups: Boolean = false,
     onPageFinished: (String) -> Unit,
 )
 

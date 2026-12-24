@@ -44,6 +44,10 @@ data class ImportPlaylistUiState(
     val spotifyLibrary: List<ImportSource>? = null,
     val spotifyLoading: Boolean = false,
     val spotifyError: String? = null,
+    val appleLoggedIn: Boolean = false,
+    val appleLibrary: List<ImportSource>? = null,
+    val appleLoading: Boolean = false,
+    val appleError: String? = null,
     val youTubeLoggedIn: Boolean = false,
     val youTubeLibrary: List<ImportSource>? = null,
     val youTubeLoading: Boolean = false,
@@ -68,7 +72,7 @@ data class ImportRunResult(
 )
 
 /** Where a local playlist came from, shown as a label on the Playlists page. */
-enum class PlaylistOrigin { SPOTIFY, YOUTUBE, LOCAL }
+enum class PlaylistOrigin { SPOTIFY, APPLE_MUSIC, YOUTUBE, LOCAL }
 
 data class LibraryPlaylistRow(
     val id: Long,
@@ -76,8 +80,10 @@ data class LibraryPlaylistRow(
     val thumbnail: String?,
     val songCount: Int,
     val origin: PlaylistOrigin,
-    /** The Spotify or YouTube playlist id it came from, used to tell which account playlists are imported. */
-    val sourceId: String?,
+    /** The [ImportSource.key] of the playlist it came from, used to tell which account playlists are imported. */
+    val sourceKey: String?,
+    /** Its songs were also liked into Favorites. */
+    val inFavorites: Boolean = false,
 )
 
 class ImportPlaylistViewModel(
@@ -100,7 +106,7 @@ class ImportPlaylistViewModel(
         combine(localPlaylistRepository.observeAllLocalPlaylists(), importRepository.importChanges()) { list, _ -> list }
             .mapLatest { list ->
                 list.sortedByDescending { it.inLibrary }.map { entity ->
-                    val spotifyId = importRepository.spotifySourceOf(entity.id)
+                    val source = importRepository.sourceOf(entity.id)
                     LibraryPlaylistRow(
                         id = entity.id,
                         title = entity.title,
@@ -108,11 +114,14 @@ class ImportPlaylistViewModel(
                         songCount = entity.tracks?.size ?: 0,
                         origin =
                             when {
-                                spotifyId != null -> PlaylistOrigin.SPOTIFY
+                                source?.service == ImportService.SPOTIFY -> PlaylistOrigin.SPOTIFY
+                                source?.service == ImportService.APPLE_MUSIC -> PlaylistOrigin.APPLE_MUSIC
                                 entity.youtubePlaylistId != null -> PlaylistOrigin.YOUTUBE
                                 else -> PlaylistOrigin.LOCAL
                             },
-                        sourceId = spotifyId ?: entity.youtubePlaylistId?.removePrefix("VL"),
+                        sourceKey =
+                            (source ?: entity.youtubePlaylistId?.let { ImportSource(ImportService.YOUTUBE, it.removePrefix("VL")) })?.key,
+                        inFavorites = source?.isLikedSongs == true,
                     )
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -125,6 +134,12 @@ class ImportPlaylistViewModel(
             dataStoreManager.spdc.map { it.isNotEmpty() }.distinctUntilChanged().collect { loggedIn ->
                 _uiState.update { it.copy(spotifyLoggedIn = loggedIn, spotifyLibrary = if (loggedIn) it.spotifyLibrary else null) }
                 if (loggedIn) loadSpotifyLibrary()
+            }
+        }
+        viewModelScope.launch {
+            importRepository.appleMusicSignedIn.collect { loggedIn ->
+                _uiState.update { it.copy(appleLoggedIn = loggedIn, appleLibrary = if (loggedIn) it.appleLibrary else null, appleError = null) }
+                if (loggedIn) loadAppleLibrary()
             }
         }
         viewModelScope.launch {
@@ -171,6 +186,25 @@ class ImportPlaylistViewModel(
         }
     }
 
+    fun loadAppleLibrary() {
+        if (_uiState.value.appleLoading) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(appleLoading = true, appleError = null) }
+            importRepository
+                .appleMusicLibrary()
+                .onSuccess { list -> _uiState.update { it.copy(appleLibrary = list, appleLoading = false) } }
+                .onFailure { e -> _uiState.update { it.copy(appleError = e.message, appleLoading = false) } }
+        }
+    }
+
+    fun signOutAppleMusic() {
+        viewModelScope.launch {
+            importRepository.signOutAppleMusic()
+            // What was ticked belonged to that library.
+            _uiState.update { state -> state.copy(selected = state.selected.filterNot { it.startsWith(ImportService.APPLE_MUSIC.name) }.toSet()) }
+        }
+    }
+
     fun loadYouTubeLibrary() {
         if (_uiState.value.youTubeLoading) return
         viewModelScope.launch {
@@ -210,7 +244,7 @@ class ImportPlaylistViewModel(
 
     fun importSelected() {
         val state = _uiState.value
-        val all = state.spotifyLibrary.orEmpty() + state.youTubeLibrary.orEmpty()
+        val all = state.spotifyLibrary.orEmpty() + state.appleLibrary.orEmpty() + state.youTubeLibrary.orEmpty()
         val chosen = all.filter { it.key in state.selected }
         if (chosen.isNotEmpty()) start(chosen)
     }

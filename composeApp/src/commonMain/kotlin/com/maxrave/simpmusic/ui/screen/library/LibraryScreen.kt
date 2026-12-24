@@ -73,6 +73,7 @@ import com.maxrave.simpmusic.ui.component.GridLibraryPlaylist
 import com.maxrave.simpmusic.ui.component.LibraryItem
 import com.maxrave.simpmusic.ui.component.LibraryItemState
 import com.maxrave.simpmusic.ui.component.LibraryItemType
+import com.maxrave.simpmusic.ui.component.ImportBanner
 import com.maxrave.simpmusic.ui.component.LibraryTilingBox
 import com.maxrave.simpmusic.ui.component.taste.ShareTasteSheet
 import com.maxrave.simpmusic.ui.component.taste.TasteCard
@@ -154,6 +155,7 @@ fun LibraryScreen(
     val recentlyAdded by viewModel.recentlyAdded.collectAsStateWithLifecycle()
     val libraryOverview by viewModel.libraryOverview.collectAsStateWithLifecycle()
     val playlistsPreview by viewModel.playlistsPreview.collectAsStateWithLifecycle()
+    val importBannerVisible by viewModel.importBannerVisible.collectAsStateWithLifecycle()
 
     val selectionState = rememberSongSelectionState()
     val selectionViewModel: SongSelectionViewModel = koinViewModel()
@@ -291,6 +293,16 @@ fun LibraryScreen(
                             ),
                         state = state,
                     ) {
+                        // Kept in the list while hidden, so closing it folds up instead of jumping.
+                        item(key = "import_banner") {
+                            ImportBanner(
+                                visible = importBannerVisible,
+                                onClick = { navController.navigate(ImportPlaylistDestination()) },
+                                onDismiss = viewModel::dismissImportBanner,
+                                modifier = Modifier.padding(start = 10.dp, top = 10.dp, end = 10.dp),
+                            )
+                        }
+
                         item {
                             LibraryTilingBox(navController, libraryOverview, playlistsPreview) {
                                 navController.navigate(PlaylistsDestination)

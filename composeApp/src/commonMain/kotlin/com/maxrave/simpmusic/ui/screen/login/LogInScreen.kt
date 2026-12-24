@@ -76,6 +76,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.apple_music
 import simpmusic.composeapp.generated.resources.browser_login_busy
 import simpmusic.composeapp.generated.resources.browser_login_description
 import simpmusic.composeapp.generated.resources.browser_login_found
@@ -307,7 +308,14 @@ internal fun BrowserLoginPanel(
     onSelect: (BrowserProfile) -> Unit,
 ) {
     val busy = state.loading || state.importingId != null
-    val serviceName = stringResource(if (target == BrowserLoginTarget.YOUTUBE) Res.string.browser_login_youtube else Res.string.spotify)
+    val serviceName =
+        stringResource(
+            when (target) {
+                BrowserLoginTarget.YOUTUBE -> Res.string.browser_login_youtube
+                BrowserLoginTarget.SPOTIFY -> Res.string.spotify
+                BrowserLoginTarget.APPLE_MUSIC -> Res.string.apple_music
+            },
+        )
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         contentPadding = PaddingValues(top = 16.dp, bottom = bottomPadding + 24.dp),

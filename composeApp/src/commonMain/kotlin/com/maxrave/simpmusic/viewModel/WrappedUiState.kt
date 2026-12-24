@@ -4,12 +4,64 @@ import com.maxrave.domain.data.entities.AlbumEntity
 import com.maxrave.domain.data.entities.ArtistEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.analytics.AnalyticsPeriodStats
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.Month
+import kotlinx.datetime.atTime
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+
+/** What one reel is about: a calendar year, or a single [month] of it. */
+data class WrappedPeriod(
+    val year: Int,
+    val month: Month? = null,
+) {
+    val firstDay: LocalDate get() = LocalDate(year, month ?: Month.JANUARY, 1)
+
+    private val dayAfter: LocalDate
+        get() = if (month == null) LocalDate(year + 1, Month.JANUARY, 1) else firstDay.plus(1, DateTimeUnit.MONTH)
+
+    val lastDay: LocalDate get() = dayAfter.minus(1, DateTimeUnit.DAY)
+
+    /**
+     * The whole period, local, inclusive at both ends.
+     *
+     * [end] is the last second of the last day rather than the first of the next, because every
+     * range query underneath matches with `BETWEEN` — an exclusive end would drop the last day.
+     * The Analytics screen's own ranges are built the same way.
+     */
+    val start: LocalDateTime get() = firstDay.atTime(0, 0)
+    val end: LocalDateTime get() = lastDay.atTime(23, 59, 59)
+
+    /** 365 or 366, or the month's own length: the denominator card 01 prints, never hardcoded. */
+    val days: Int get() = firstDay.daysUntil(dayAfter)
+
+    /** The year or the month before, which this one is compared with. */
+    val previous: WrappedPeriod get() = if (month == null) WrappedPeriod(year - 1) else monthOf(firstDay.minus(1, DateTimeUnit.MONTH))
+
+    /** Days of listening before the reel says anything at all. */
+    val requiredActiveDays: Int get() = if (month == null) 30 else 7
+
+    companion object {
+        /** The year the reel is about: this one, or in January the one that has just ended. */
+        fun yearFor(today: LocalDate): WrappedPeriod = WrappedPeriod(if (today.month == Month.JANUARY) today.year - 1 else today.year)
+
+        fun lastMonth(today: LocalDate): WrappedPeriod = monthOf(today.minus(1, DateTimeUnit.MONTH))
+
+        /** What the name card in Settings opens: last month's recap, and the year's Wrapped in December and January. */
+        fun featured(today: LocalDate): WrappedPeriod =
+            if (today.month == Month.DECEMBER || today.month == Month.JANUARY) yearFor(today) else lastMonth(today)
+
+        private fun monthOf(day: LocalDate) = WrappedPeriod(day.year, day.month)
+    }
+}
 
 /**
  * Everything the Wrapped reel shows, resolved once, before the first card is drawn.
  *
- * The reel is ten cards over ONE year and the share card at the end repeats figures the earlier
+ * The reel is ten cards over ONE [WrappedPeriod] and the share card at the end repeats figures the earlier
  * cards already showed, so every number is computed here rather than inside a card: two cards
  * deriving the same figure independently is how they end up disagreeing. Cards read this and
  * render — they do no arithmetic beyond formatting.
@@ -23,13 +75,13 @@ sealed interface WrappedUiState {
     data object Loading : WrappedUiState
 
     /**
-     * Local tracking is on, but the year does not hold enough to say anything true.
+     * Local tracking is on, but the period does not hold enough to say anything true.
      *
      * Distinct from an error and from tracking being off: with tracking off the entry point never
      * appears at all, exactly as the Analytics tab already behaves.
      */
     data class NotEnoughData(
-        val year: Int,
+        val period: WrappedPeriod,
         val activeDays: Int,
         val requiredDays: Int,
     ) : WrappedUiState
@@ -40,14 +92,14 @@ sealed interface WrappedUiState {
 }
 
 /**
- * @property previousStats the same span one year earlier, or null when the user was not here for
+ * One year's figures, or one month's when [period] names a month.
+ *
+ * @property previousStats the year or month before, or null when the user was not here for
  *   it. Card 08 draws it as the second polygon; without it the fingerprint's five self-normalised
  *   axes say almost nothing, so that card must handle the null rather than assume a shape.
  */
 data class WrappedYear(
-    val year: Int,
-    /** 365, or 366 — the denominator card 01 prints, never hardcoded. */
-    val daysInYear: Int,
+    val period: WrappedPeriod,
     val stats: AnalyticsPeriodStats,
     val previousStats: AnalyticsPeriodStats?,
     /** Up to five, already in rank order. Fewer than five is normal and cards must survive it. */
@@ -84,9 +136,6 @@ data class WrappedYear(
     companion object {
         /** Below this, card 09 is dropped rather than drawn from a minority of plays. */
         const val DECADE_COVERAGE_FLOOR = 0.5f
-
-        /** Days of listening before Wrapped says anything at all. */
-        const val REQUIRED_ACTIVE_DAYS = 30
     }
 }
 
@@ -113,15 +162,15 @@ data class WrappedTrack(
 )
 
 /**
- * @property wasTopArtistLastYear true only for the artist ranked first BOTH years — what card 04's
- *   "top artist two years running" badge claims. Any other reading makes the badge a lie.
+ * @property wasTopArtistBefore true only for the artist ranked first in this period AND the one before
+ *   — what card 04's "top artist two years running" badge claims. Any other reading makes the badge a lie.
  */
 data class WrappedArtist(
     val rank: Int,
     val artist: ArtistEntity,
     val playCount: Int,
     val listenedSeconds: Long,
-    val wasTopArtistLastYear: Boolean,
+    val wasTopArtistBefore: Boolean,
 )
 
 data class WrappedAlbum(

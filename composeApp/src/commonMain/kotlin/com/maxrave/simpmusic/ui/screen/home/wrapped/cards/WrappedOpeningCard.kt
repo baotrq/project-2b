@@ -1,5 +1,9 @@
 package com.maxrave.simpmusic.ui.screen.home.wrapped.cards
 
+import simpmusic.composeapp.generated.resources.wrapped_opening_month_title
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wording
+import com.maxrave.simpmusic.ui.screen.home.wrapped.shortName
+import com.maxrave.simpmusic.viewModel.WrappedPeriod
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,9 +87,9 @@ fun WrappedOpeningCard(
                     .padding(start = WrappedTokens.ScreenPadding, bottom = OPENING_BASELINE),
             verticalArrangement = Arrangement.Bottom,
         ) {
-            WrappedEyebrow(stringResource(Res.string.wrapped_opening_title))
+            WrappedEyebrow(stringResource(wrapped.period.wording(Res.string.wrapped_opening_title, Res.string.wrapped_opening_month_title)))
             Spacer(Modifier.height(10.dp))
-            YearFigure(wrapped.year)
+            PeriodFigure(wrapped.period)
             Spacer(Modifier.height(16.dp))
             OpeningLead(wrapped)
         }
@@ -93,7 +97,7 @@ fun WrappedOpeningCard(
 }
 
 /**
- * The year, set as large as the card can carry it.
+ * The year, or the month's name, set as large as the card can carry it.
  *
  * This is the one place the card steps outside the type scale, and it has to: the scale tops out at
  * 25sp, which is a list heading, not the object an opening card is built around. So it takes
@@ -104,14 +108,19 @@ fun WrappedOpeningCard(
  * would give a grey, light hero that has to be argued back to white by hand.
  *
  * It autosizes down because "2026" at this size is only barely inside a 390dp phone and a narrower
- * window would clip it — a hero figure shrinks, it never gets cut.
+ * window would clip it — a hero figure shrinks, it never gets cut. A month's name is up to three
+ * times as long as a year, so its floor is lower.
  */
 @Composable
-private fun YearFigure(year: Int) {
+private fun PeriodFigure(period: WrappedPeriod) {
     BasicText(
-        text = year.toString(),
+        text = period.shortName(),
         maxLines = 1,
-        autoSize = TextAutoSize.StepBased(minFontSize = YEAR_FIGURE_MIN, maxFontSize = YEAR_FIGURE_SIZE),
+        autoSize =
+            TextAutoSize.StepBased(
+                minFontSize = if (period.month == null) YEAR_FIGURE_MIN else MONTH_FIGURE_MIN,
+                maxFontSize = YEAR_FIGURE_SIZE,
+            ),
         style =
             MaterialTheme.typography.titleLarge.copy(
                 fontSize = YEAR_FIGURE_SIZE,
@@ -140,7 +149,7 @@ private fun OpeningLead(wrapped: WrappedYear) {
         stringResource(
             Res.string.wrapped_opening_days,
             formatCount(wrapped.stats.activeDays),
-            formatCount(wrapped.daysInYear),
+            formatCount(wrapped.period.days),
         )
     val tracks = stringResource(Res.string.wrapped_opening_tracks, formatCount(wrapped.stats.distinctTracks))
     val highlight = MaterialTheme.colorScheme.onSurface
@@ -212,6 +221,8 @@ private fun WrappedYear.mosaicArtwork(): List<String> {
 private val YEAR_FIGURE_SIZE = 152.sp
 
 private val YEAR_FIGURE_MIN = 64.sp
+
+private val MONTH_FIGURE_MIN = 32.sp
 
 /** Clear of the footer the shell draws, without floating so high the block detaches from it. */
 private val OPENING_BASELINE = 22.dp

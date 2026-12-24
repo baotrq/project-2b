@@ -1,5 +1,8 @@
 package com.maxrave.simpmusic.ui.screen.home.wrapped.cards
 
+import com.maxrave.simpmusic.viewModel.WrappedPeriod
+import simpmusic.composeapp.generated.resources.wrapped_artists_two_months
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wording
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,7 +94,7 @@ fun WrappedTopArtistsCard(
                 // size where the longest names on record still fit one line.
                 autoSize = TextAutoSize.StepBased(minFontSize = NAME_MIN, maxFontSize = NAME_SIZE),
                 // `titleLarge` carries the weight and the title colour; the card supplies only the
-                // size and the tracking a name at this scale needs. See card 01's YearFigure.
+                // size and the tracking a name at this scale needs. See card 01's PeriodFigure.
                 style =
                     MaterialTheme.typography.titleLarge.copy(
                         fontSize = NAME_SIZE,
@@ -101,7 +104,7 @@ fun WrappedTopArtistsCard(
                 modifier = Modifier.padding(start = 16.dp, end = WrappedTokens.ScreenPadding),
             )
             Spacer(Modifier.height(12.dp))
-            LeaderMeta(leader)
+            LeaderMeta(leader, wrapped.period)
             Spacer(Modifier.weight(SPACE_NAME_TO_LIST))
             Column(
                 modifier = Modifier.padding(horizontal = WrappedTokens.ScreenPadding),
@@ -118,18 +121,25 @@ fun WrappedTopArtistsCard(
  * "642 plays · 34h 20m · top artist two years running".
  *
  * The badge is the only accent-coloured text on the card and it appears only for an artist who
- * topped both years — the claim [WrappedArtist.wasTopArtistLastYear] is documented to make. Showing
+ * topped both years (or months) — the claim [WrappedArtist.wasTopArtistBefore] is documented to make. Showing
  * it on any other reading would be a lie the user has no way to check.
  *
  * The accent is read before the builder runs: `buildAnnotatedString` takes an ordinary lambda, so
  * nothing composable can be read inside it.
  */
 @Composable
-private fun LeaderMeta(artist: WrappedArtist) {
+private fun LeaderMeta(
+    artist: WrappedArtist,
+    period: WrappedPeriod,
+) {
     val plays = stringResource(Res.string.wrapped_plays, formatCount(artist.playCount))
     val listened = formatListeningTime(artist.listenedSeconds)
     val badge =
-        if (artist.wasTopArtistLastYear) stringResource(Res.string.wrapped_artists_two_years) else null
+        if (artist.wasTopArtistBefore) {
+            stringResource(period.wording(Res.string.wrapped_artists_two_years, Res.string.wrapped_artists_two_months))
+        } else {
+            null
+        }
     val accent = MaterialTheme.colorScheme.primary
     Text(
         text =

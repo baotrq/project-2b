@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.screen.home.wrapped
 
+import kotlinx.datetime.number
+import com.maxrave.simpmusic.viewModel.WrappedPeriod
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
@@ -106,11 +108,10 @@ import simpmusic.composeapp.generated.resources.share_lyrics_share_failed
 import simpmusic.composeapp.generated.resources.wrapped_share
 import simpmusic.composeapp.generated.resources.wrapped_tap_to_begin
 import simpmusic.composeapp.generated.resources.wrapped_tap_to_continue
-import simpmusic.composeapp.generated.resources.wrapped_year
 import kotlin.random.Random
 
 /**
- * SimpMusic Wrapped: the year told as a story reel.
+ * SimpMusic Wrapped: the year, or one month of it, told as a story reel.
  *
  * The screen is a shell around cards it does not draw. Everything constant lives here — the
  * progress segments, the year label, the close button, the footer, the timer, the capture — and
@@ -123,11 +124,12 @@ import kotlin.random.Random
 @Composable
 fun WrappedScreen(
     navController: NavController,
+    period: WrappedPeriod,
     hideNavBar: () -> Unit,
     showNavBar: () -> Unit,
     wrappedViewModel: WrappedViewModel = koinViewModel(),
 ) {
-    val state by wrappedViewModel.uiState.collectAsStateWithLifecycle()
+    val state by wrappedViewModel.reel(period).collectAsStateWithLifecycle()
 
     // The reel is a takeover, the way the fullscreen player is: the bottom bar would sit across
     // the footer's own hint and share pill, and the mini player rides in the same slot. Restoring
@@ -380,7 +382,7 @@ private fun WrappedReel(
         }
 
         WrappedHeader(
-            year = wrapped.year,
+            title = wrapped.period.title(),
             cardCount = cards.size,
             currentCard = page,
             progress = { progress },
@@ -453,10 +455,10 @@ private fun WrappedCardSlot(
     }
 }
 
-/** Progress segments, the year, and the way out. */
+/** Progress segments, what the reel is about, and the way out. */
 @Composable
 private fun WrappedHeader(
-    year: Int,
+    title: String,
     cardCount: Int,
     currentCard: Int,
     progress: () -> Float,
@@ -514,7 +516,7 @@ private fun WrappedHeader(
             // once already; one definition cannot. `wrapped_year` is rendered nowhere but Wrapped,
             // which is the condition for uppercasing a translated string in code at all.
             WrappedEyebrow(
-                text = stringResource(Res.string.wrapped_year, year.toString()),
+                text = title,
                 modifier = Modifier.weight(1f),
             )
             LiquidGlassIconButton(
@@ -620,13 +622,14 @@ private fun rememberWrappedShare(
     val saveFailedMessage = stringResource(Res.string.share_lyrics_save_failed)
     val shareFailedMessage = stringResource(Res.string.share_lyrics_share_failed)
     val permissionDeniedMessage = stringResource(Res.string.share_lyrics_permission_denied)
-    val chooserTitle = stringResource(Res.string.wrapped_year, wrapped.year.toString())
+    val chooserTitle = wrapped.period.title()
 
     // Random suffix for the same reason the lyric card carries one: saving two cards from the same
     // reel must not silently overwrite the first.
     val fileName =
-        remember(wrapped.year) {
-            "SimpMusic_Wrapped_${wrapped.year}_${Random.nextInt(100_000, 999_999)}.png"
+        remember(wrapped.period) {
+            val period = listOfNotNull(wrapped.period.year, wrapped.period.month?.number).joinToString("_")
+            "SimpMusic_Wrapped_${period}_${Random.nextInt(100_000, 999_999)}.png"
         }
 
     // Only saving can be refused; sharing goes through the app's own cache and needs nothing. On

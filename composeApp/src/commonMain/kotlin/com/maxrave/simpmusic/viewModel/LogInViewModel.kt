@@ -2,6 +2,7 @@ package com.maxrave.simpmusic.viewModel
 
 import androidx.lifecycle.viewModelScope
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.repository.PlaylistImportRepository
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
+import org.koin.core.component.inject
 import org.simpmusic.lastfm.authorizeUrl
 import org.simpmusic.lastfm.completeLogin
 
@@ -41,6 +43,11 @@ class LogInViewModel(
                     _spotifyStatus.value = true
                 }
         }
+
+    private val playlistImportRepository: PlaylistImportRepository by inject()
+
+    /** Checks [userToken] with Apple and stores it; false when Apple refused it or could not be reached. */
+    suspend fun signInAppleMusic(userToken: String): Boolean = playlistImportRepository.signInAppleMusic(userToken).isSuccess
 
     fun setVisitorData(visitorData: String) {
         viewModelScope.launch {

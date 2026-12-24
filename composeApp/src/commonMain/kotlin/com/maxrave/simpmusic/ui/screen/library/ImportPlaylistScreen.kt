@@ -4,8 +4,6 @@ import simpmusic.composeapp.generated.resources.liked_also_added_favorites
 import simpmusic.composeapp.generated.resources.liked_also_favorites
 import simpmusic.composeapp.generated.resources.liked_synced_note
 import simpmusic.composeapp.generated.resources.liked_in_favorites
-import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
-import com.maxrave.simpmusic.ui.icon.Favorite
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -74,6 +72,8 @@ import com.maxrave.simpmusic.ui.icon.FileOpen
 import com.maxrave.simpmusic.ui.icon.MusicNote
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.list.LocalPlaylistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.login.AppleMusicLoginDestination
+import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.SpotifyLoginDestination
 import com.maxrave.simpmusic.ui.screen.home.ImportProgressDialog
 import com.maxrave.simpmusic.ui.theme.typo
@@ -91,6 +91,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.import_added
+import simpmusic.composeapp.generated.resources.import_apple_sign_in
 import simpmusic.composeapp.generated.resources.import_button
 import simpmusic.composeapp.generated.resources.import_done
 import simpmusic.composeapp.generated.resources.import_done_button
@@ -107,17 +108,20 @@ import simpmusic.composeapp.generated.resources.import_playlist_n_of
 import simpmusic.composeapp.generated.resources.import_playlists_from_other_apps
 import simpmusic.composeapp.generated.resources.import_reading
 import simpmusic.composeapp.generated.resources.import_selected
-import simpmusic.composeapp.generated.resources.import_spotify_note
+import simpmusic.composeapp.generated.resources.import_match_note
+import simpmusic.composeapp.generated.resources.import_sign_out
 import simpmusic.composeapp.generated.resources.import_spotify_sign_in
 import simpmusic.composeapp.generated.resources.import_track_count
+import simpmusic.composeapp.generated.resources.import_your_apple_music
 import simpmusic.composeapp.generated.resources.import_your_spotify
+import simpmusic.composeapp.generated.resources.log_in_to_apple_music
 import simpmusic.composeapp.generated.resources.log_in_to_spotify
 import simpmusic.composeapp.generated.resources.retry
 
 /**
- * One place to bring a playlist in, whatever it comes from: a pasted YouTube Music or Spotify
- * link, the playlists of a signed-in account, or a file from the web converter. Every route ends
- * the same way, as a local playlist in the Library.
+ * One place to bring a playlist in, whatever it comes from: a pasted YouTube Music, Spotify or Apple
+ * Music link, the playlists of a signed-in account, or a file from the web converter. Every route
+ * ends the same way, as a local playlist in the Library.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -167,7 +171,31 @@ fun ImportPlaylistScreen(
                 onSignIn = { navController.navigate(SpotifyLoginDestination) },
                 onRetry = viewModel::loadSpotifyLibrary,
                 onToggle = viewModel::toggle,
-                onOpenFavorites = { navController.navigate(favoritesDestination()) },
+            )
+
+            item(key = "apple_header") {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    SectionHeader(stringResource(Res.string.import_your_apple_music))
+                    Spacer(Modifier.weight(1f))
+                    if (state.appleLoggedIn) {
+                        TextButton(onClick = viewModel::signOutAppleMusic, modifier = Modifier.padding(end = 4.dp)) {
+                            Text(stringResource(Res.string.import_sign_out), style = typo().labelMedium, color = LocalContentColor.current)
+                        }
+                    }
+                }
+            }
+            sourceSection(
+                keyPrefix = "apple",
+                loggedIn = state.appleLoggedIn,
+                loading = state.appleLoading,
+                error = state.appleError,
+                sources = state.appleLibrary,
+                selected = state.selected,
+                signInText = Res.string.import_apple_sign_in,
+                signInButton = Res.string.log_in_to_apple_music,
+                onSignIn = { navController.navigate(AppleMusicLoginDestination) },
+                onRetry = viewModel::loadAppleLibrary,
+                onToggle = viewModel::toggle,
             )
 
             item(key = "file_header") { SectionHeader(stringResource(Res.string.import_from_file)) }
@@ -228,9 +256,9 @@ fun ImportPlaylistScreen(
                 viewModel.dismissRun()
                 navController.navigate(LocalPlaylistDestination(id))
             },
-            onSpotifyLogin = {
+            onLogin = { service ->
                 viewModel.dismissRun()
-                navController.navigate(SpotifyLoginDestination)
+                navController.navigateToImportLogin(service)
             },
         )
     }
@@ -292,9 +320,9 @@ private fun LinkSection(
                     Text(stringResource(Res.string.import_button), color = LocalContentColor.current)
                 }
             }
-            if (source.service == ImportService.SPOTIFY) {
+            if (source.service != ImportService.YOUTUBE) {
                 Spacer(Modifier.height(8.dp))
-                Text(stringResource(Res.string.import_spotify_note), style = typo().bodySmall)
+                Text(stringResource(Res.string.import_match_note, serviceName(source.service)), style = typo().bodySmall)
             }
         }
     }
@@ -312,7 +340,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sourceSection(
     onSignIn: () -> Unit,
     onRetry: () -> Unit,
     onToggle: (ImportSource) -> Unit,
-    onOpenFavorites: () -> Unit,
 ) {
     when {
         !loggedIn ->
@@ -335,7 +362,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sourceSection(
             item(key = "${keyPrefix}_error") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Text(error, style = typo().bodySmall, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = onRetry) { Text(stringResource(Res.string.retry), color = LocalContentColor.current) }
+                    Row {
+                        TextButton(onClick = onRetry) { Text(stringResource(Res.string.retry), color = LocalContentColor.current) }
+                        // The usual reason is a session that has ended, which only signing in again fixes.
+                        TextButton(onClick = onSignIn) { Text(stringResource(signInButton), color = LocalContentColor.current) }
+                    }
                 }
             }
 
@@ -404,6 +435,7 @@ internal fun SourceArtwork(
 private fun serviceName(service: ImportService) =
     when (service) {
         ImportService.SPOTIFY -> "Spotify"
+        ImportService.APPLE_MUSIC -> "Apple Music"
         ImportService.YOUTUBE -> "YouTube Music"
     }
 
@@ -420,7 +452,7 @@ internal fun ImportRunDialog(
     run: ImportRun,
     onDismiss: () -> Unit,
     onOpen: (Long) -> Unit,
-    onSpotifyLogin: () -> Unit,
+    onLogin: (ImportService) -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = { if (run.finished) onDismiss() },
@@ -473,9 +505,18 @@ internal fun ImportRunDialog(
                                     style = typo().bodySmall,
                                     color = MaterialTheme.colorScheme.error,
                                 )
-                                if (outcome.needsSpotifyLogin) {
-                                    TextButton(onClick = onSpotifyLogin) {
-                                        Text(stringResource(Res.string.log_in_to_spotify), color = LocalContentColor.current)
+                                outcome.needsLogin?.let { service ->
+                                    TextButton(onClick = { onLogin(service) }) {
+                                        Text(
+                                            stringResource(
+                                                if (service == ImportService.APPLE_MUSIC) {
+                                                    Res.string.log_in_to_apple_music
+                                                } else {
+                                                    Res.string.log_in_to_spotify
+                                                },
+                                            ),
+                                            color = LocalContentColor.current,
+                                        )
                                     }
                                 }
                             }
@@ -539,7 +580,14 @@ private fun DoneDetails(done: PlaylistImportProgress.Done) {
     }
 }
 
-internal fun favoritesDestination() = LibraryDynamicPlaylistDestination(type = LibraryDynamicPlaylistType.Favorite.toStringParams())
+/** Opens the sign-in an import asked for. */
+internal fun NavController.navigateToImportLogin(service: ImportService) {
+    when (service) {
+        ImportService.SPOTIFY -> navigate(SpotifyLoginDestination)
+        ImportService.APPLE_MUSIC -> navigate(AppleMusicLoginDestination)
+        ImportService.YOUTUBE -> navigate(LoginDestination)
+    }
+}
 
 /**
  * Liked songs of a connected account. They are not imported as a playlist: they sync into

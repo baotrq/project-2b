@@ -1,5 +1,10 @@
 package com.maxrave.simpmusic.ui.screen.home.wrapped.cards
 
+import simpmusic.composeapp.generated.resources.wrapped_share_card_month_title
+import simpmusic.composeapp.generated.resources.wrapped_share_month_title
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wording
+import com.maxrave.simpmusic.ui.screen.home.wrapped.shortName
+import com.maxrave.simpmusic.viewModel.WrappedPeriod
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,7 +105,7 @@ fun WrappedShareCard(
     ) {
         Spacer(Modifier.height(CARD_TOP_GAP))
         WrappedEyebrow(
-            text = stringResource(Res.string.wrapped_share_title),
+            text = stringResource(wrapped.period.wording(Res.string.wrapped_share_title, Res.string.wrapped_share_month_title)),
             modifier =
                 Modifier
                     .fillMaxWidth()
@@ -156,7 +161,7 @@ private fun SharePoster(
             modifier = Modifier.matchParentSize().padding(horizontal = 20.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            PosterHeader(wrapped.year)
+            PosterHeader(wrapped.period)
             PosterRankings(wrapped)
             Box(
                 Modifier
@@ -180,15 +185,19 @@ private fun SharePoster(
 }
 
 @Composable
-private fun PosterHeader(year: Int) {
+private fun PosterHeader(period: WrappedPeriod) {
     Column {
         PosterLabel(
-            text = stringResource(Res.string.wrapped_share_card_title).uppercase(),
+            text =
+                stringResource(
+                    period.wording(Res.string.wrapped_share_card_title, Res.string.wrapped_share_card_month_title),
+                ).uppercase(),
             tracking = HEADER_TRACKING,
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            text = "$year",
+            text = period.shortName(),
+            maxLines = 1,
             // The poster's own hero, and the one size named on it. `titleLarge` arrives Bold in the
             // scale's title colour, so the size is the only thing that has to change.
             style =

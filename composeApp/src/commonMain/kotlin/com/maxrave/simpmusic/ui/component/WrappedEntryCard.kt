@@ -1,5 +1,8 @@
 package com.maxrave.simpmusic.ui.component
 
+import simpmusic.composeapp.generated.resources.wrapped_entry_month_title
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wording
+import com.maxrave.simpmusic.ui.screen.home.wrapped.shortName
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,7 +64,11 @@ fun WrappedEntryCard(
     modifier: Modifier = Modifier,
 ) {
     EntryCard(
-        title = stringResource(Res.string.wrapped_entry_title, wrapped.year.toString()),
+        title =
+            stringResource(
+                wrapped.period.wording(Res.string.wrapped_entry_title, Res.string.wrapped_entry_month_title),
+                wrapped.period.shortName(),
+            ),
         subtitle =
             stringResource(
                 Res.string.wrapped_entry_subtitle,
@@ -155,7 +162,7 @@ internal fun EntryCard(
 }
 
 /**
- * One cover, and the most-played one the year has.
+ * One cover, and the most-played one the period has.
  *
  * Falls through tracks → albums → artists because a year can be short on any one of them, and a
  * card with a blank square reads as broken rather than as sparse. `null` is still a possible

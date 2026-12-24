@@ -15,6 +15,7 @@ import com.maxrave.common.DESC
 import com.maxrave.common.LOCAL_PLAYLIST_ID
 import com.maxrave.common.TITLE
 import com.maxrave.data.db.Converters
+import com.maxrave.domain.data.model.importdata.ImportService
 import com.maxrave.domain.data.model.importdata.PlaylistImportProgress
 import com.maxrave.domain.repository.PlaylistImportRepository
 import com.maxrave.domain.data.entities.DownloadState
@@ -738,17 +739,17 @@ class LocalPlaylistViewModel(
 
     private val playlistImportRepository: PlaylistImportRepository by inject()
 
-    private val _isSpotifyImport = MutableStateFlow(false)
+    private val _importedFrom = MutableStateFlow<ImportService?>(null)
 
-    /** Whether the open playlist was imported from Spotify, which puts "Re-sync from Spotify" in its menu. */
-    val isSpotifyImport: StateFlow<Boolean> = _isSpotifyImport
+    /** The service the open playlist was imported from, which puts "Re-sync from …" in its menu. */
+    val importedFrom: StateFlow<ImportService?> = _importedFrom
 
-    fun checkSpotifyImport(id: Long) {
-        viewModelScope.launch { _isSpotifyImport.value = playlistImportRepository.isSpotifyImport(id) }
+    fun checkImportSource(id: Long) {
+        viewModelScope.launch { _importedFrom.value = playlistImportRepository.sourceOf(id)?.service }
     }
 
-    /** Adds the tracks that are new on Spotify since the last import or re-sync. */
-    fun resyncSpotify(id: Long) {
+    /** Adds the tracks that are new there since the last import or re-sync. */
+    fun resyncImport(id: Long) {
         viewModelScope.launch {
             showLoadingDialog(message = getString(Res.string.syncing))
             playlistImportRepository.resync(id).collect { progress ->

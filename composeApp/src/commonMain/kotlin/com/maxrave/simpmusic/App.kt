@@ -90,6 +90,10 @@ import com.maxrave.simpmusic.ui.component.AppBottomNavigationBar
 import com.maxrave.simpmusic.ui.component.AppNavigationRail
 import com.maxrave.simpmusic.ui.component.DesktopSidebar
 import com.maxrave.simpmusic.ui.component.LiquidGlassAppBottomNavigationBar
+import com.maxrave.simpmusic.ui.component.AccountPopup
+import com.maxrave.simpmusic.ui.component.AccountPopupHost
+import com.maxrave.simpmusic.ui.component.namecard.NameCard
+import com.maxrave.simpmusic.ui.component.namecard.NameCardHost
 import com.maxrave.simpmusic.ui.component.InWindowNowPlayingSheet
 import com.maxrave.simpmusic.ui.component.MiniPlayerAnchor
 import com.maxrave.simpmusic.ui.component.LocalAppDialogOpen
@@ -265,7 +269,8 @@ fun App(
     // LocalAppDialogOpen. (The banner waits for a running update check by itself.)
     val appDialogOpen =
         shouldShowUpdateDialog || showNotificationPermissionDialog ||
-            showDesktopNotificationPermissionDialog || sleepTimerState.isDone || unreachableProxy != null
+            showDesktopNotificationPermissionDialog || sleepTimerState.isDone || unreachableProxy != null ||
+            AccountPopup.isOpen || NameCard.isOpen
 
     // Set by the first press or wheel scroll anywhere in the app this launch, or by opening Now
     // Playing. A launch banner that has not had its turn yet then waits for a later launch.
@@ -1319,6 +1324,9 @@ fun App(
                 }
             },
         )
+        // Above the Scaffold, so they cover the bars; under the player, which they never open over.
+        AccountPopupHost(navController)
+        NameCardHost(navController)
         // Fork: outside the Scaffold so the player draws above its bottom bar, which stays
         // composed underneath (see the bottomBar block).
         // Fork: in Samsung DeX the player is drawn inside the app's own window, sliding up

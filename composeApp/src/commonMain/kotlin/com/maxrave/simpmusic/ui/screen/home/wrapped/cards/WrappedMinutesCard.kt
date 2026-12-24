@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.screen.home.wrapped.cards
 
+import simpmusic.composeapp.generated.resources.wrapped_minutes_month_title
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wording
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,7 +55,7 @@ fun WrappedMinutesCard(
     ) {
         Spacer(Modifier.weight(SPACE_ABOVE_EYEBROW))
         WrappedEyebrow(
-            text = stringResource(Res.string.wrapped_minutes_title),
+            text = stringResource(wrapped.period.wording(Res.string.wrapped_minutes_title, Res.string.wrapped_minutes_month_title)),
             modifier = Modifier.padding(horizontal = WrappedTokens.ScreenPadding),
         )
         Spacer(Modifier.height(24.dp))

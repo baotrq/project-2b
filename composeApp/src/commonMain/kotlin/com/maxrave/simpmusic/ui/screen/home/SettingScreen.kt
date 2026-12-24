@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.screen.home
 
+import com.maxrave.simpmusic.ui.component.namecard.rememberNameCardPull
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.maxrave.simpmusic.ui.theme.LocalDesktopShell
 import simpmusic.composeapp.generated.resources.personal_tools_shown
 import simpmusic.composeapp.generated.resources.personal_tools_hidden
@@ -3065,12 +3067,14 @@ fun SettingScreen(
             }
         }
     }
+    val nameCardPull = rememberNameCardPull()
     if (twoPane) {
         Row(Modifier.fillMaxSize().padding(innerPadding)) {
             Column(
                 Modifier
                     .width(320.dp)
                     .fillMaxHeight()
+                    .nestedScroll(nameCardPull)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = listSidePadding),
             ) {
@@ -3122,6 +3126,7 @@ fun SettingScreen(
                 Modifier
                     .fillMaxSize()
                     .padding(horizontal = listSidePadding)
+                    .then(if (shown == null) Modifier.nestedScroll(nameCardPull) else Modifier)
                     .verticalScroll(scrollOf(shown))
                     .padding(innerPadding),
             ) {

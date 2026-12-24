@@ -1,5 +1,9 @@
 package com.maxrave.simpmusic.ui.screen.library
 
+import com.maxrave.simpmusic.viewModel.WrappedPeriod
+import com.maxrave.domain.extension.now
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,13 +28,14 @@ import simpmusic.composeapp.generated.resources.wrapped_recap_empty
 private val CARD_GUTTER = 10.dp
 
 /**
- * The Wrapped filter's page: the way in to the reel, and a recap playlist per month beneath it.
+ * The Wrapped filter's page: the way in to the year's reel and last month's, and a recap playlist per
+ * month beneath them.
  *
  * The recaps are drawn by [GridLibraryPlaylist], the same component every other playlist list in
  * Library uses — a recap is a playlist, so it gets a playlist tile, and pull-to-refresh, the empty
  * state and the top-bar hiding all come from there rather than from a second implementation here.
  *
- * The entry card rides in that component's `header` slot, as a real grid item spanning every
+ * The entry cards ride in that component's `header` slot, as a real grid item spanning every
  * column. It was previously drawn in a `Box` over the grid with its height reserved in
  * `contentPadding` and its position translated by the scroll offset — the measured height included
  * the top inset that was then added to it again, which is what left a screen-tall hole above the
@@ -50,7 +55,9 @@ fun LibraryWrappedTab(
     onReload: () -> Unit,
 ) {
     val wrappedState by wrappedViewModel.uiState.collectAsStateWithLifecycle()
-    val ready = wrappedState as? WrappedUiState.Ready
+    // Last month's recap, the reel's own short form; the tiles below are the same months as playlists.
+    val recapState by wrappedViewModel.reel(WrappedPeriod.lastMonth(now().date)).collectAsStateWithLifecycle()
+    val ready = listOf(wrappedState, recapState).filterIsInstance<WrappedUiState.Ready>()
 
     GridLibraryPlaylist(
         navController = navController,
@@ -62,13 +69,21 @@ fun LibraryWrappedTab(
         // that answer — so there is nothing to draw until it arrives. Same gate the Analytics
         // screen uses for it.
         header =
-            ready?.let {
+            if (ready.isEmpty()) {
+                null
+            } else {
                 {
-                    WrappedEntryCard(
-                        wrapped = it.wrapped,
-                        onClick = { navController.navigate(WrappedDestination) },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = CARD_GUTTER, vertical = 8.dp),
-                    )
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = CARD_GUTTER, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ready.forEach { reel ->
+                            WrappedEntryCard(
+                                wrapped = reel.wrapped,
+                                onClick = { navController.navigate(WrappedDestination(reel.wrapped.period)) },
+                            )
+                        }
+                    }
                 }
             },
         onReload = onReload,

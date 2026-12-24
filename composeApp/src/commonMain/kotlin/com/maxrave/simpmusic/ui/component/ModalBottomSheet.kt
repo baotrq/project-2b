@@ -124,6 +124,7 @@ import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.domain.data.model.importdata.ImportService
 import com.maxrave.domain.data.model.download.DownloadProgress
 import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.data.model.searchResult.songs.Artist
@@ -209,7 +210,9 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import simpmusic.composeapp.generated.resources.import_resync_apple_music
 import simpmusic.composeapp.generated.resources.import_resync_spotify
+import simpmusic.composeapp.generated.resources.apple_music_paste_token
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.add_lyrics
 import simpmusic.composeapp.generated.resources.add_to_a_playlist
@@ -3362,8 +3365,9 @@ fun LocalPlaylistBottomSheet(
     onSync: () -> Unit,
     onUpdatePlaylist: () -> Unit,
     onDelete: () -> Unit,
-    /** Set for a playlist imported from Spotify: adds "Re-sync from Spotify". */
-    onResyncSpotify: (() -> Unit)? = null,
+    /** Where the playlist was imported from: adds "Re-sync from …" for a service that can be. */
+    importedFrom: ImportService? = null,
+    onResync: () -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
     var showEditTitle by remember { mutableStateOf(false) }
@@ -3529,9 +3533,15 @@ fun LocalPlaylistBottomSheet(
                     ) {
                         onUpdatePlaylist()
                     }
-                    if (onResyncSpotify != null) {
-                        ActionButton(icon = SimpIcons.Sync, text = Res.string.import_resync_spotify) {
-                            onResyncSpotify()
+                    val resyncLabel =
+                        when (importedFrom) {
+                            ImportService.SPOTIFY -> Res.string.import_resync_spotify
+                            ImportService.APPLE_MUSIC -> Res.string.import_resync_apple_music
+                            ImportService.YOUTUBE, null -> null
+                        }
+                    if (resyncLabel != null) {
+                        ActionButton(icon = SimpIcons.Sync, text = resyncLabel) {
+                            onResync()
                             hideModalBottomSheet()
                         }
                     }
@@ -3794,11 +3804,14 @@ sealed class DevLogInType {
 
     data object Discord : DevLogInType()
 
+    data object AppleMusic : DevLogInType()
+
     suspend fun getTitle(): String =
         when (this) {
             is Spotify -> getString(Res.string.your_sp_dc_param_of_spotify_cookie)
             is YouTube -> getString(Res.string.your_youtube_cookie)
             is Discord -> getString(Res.string.your_discord_token)
+            is AppleMusic -> getString(Res.string.apple_music_paste_token)
         }
 }
 

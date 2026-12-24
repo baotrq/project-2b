@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.home
 
+import com.maxrave.simpmusic.ui.component.namecard.NameCardEntry
 import simpmusic.composeapp.generated.resources.ai_guide_openai_models
 import simpmusic.composeapp.generated.resources.ai_guide_gemini_models
 import simpmusic.composeapp.generated.resources.ai_guide_step_4
@@ -174,13 +175,14 @@ internal fun SettingPage.title(): String =
         },
     )
 
-/** The main page: one row per top-level page; [selected] is highlighted (Desktop's left pane). */
+/** The main page: the name card, then one row per top-level page; [selected] is highlighted (Desktop's left pane). */
 @Composable
 internal fun SettingHome(
     selected: SettingPage?,
     showDonate: Boolean,
     onOpen: (SettingPage) -> Unit,
 ) {
+    NameCardEntry()
     SettingGroup(title = null) {
         SettingCategoryRow(SettingPage.APPEARANCE, SimpIcons.Palette, Res.string.settings_appearance_summary, selected, onOpen)
         SettingCategoryRow(SettingPage.AUDIO_PLAYBACK, SimpIcons.GraphicEq, Res.string.settings_audio_playback_summary, selected, onOpen)

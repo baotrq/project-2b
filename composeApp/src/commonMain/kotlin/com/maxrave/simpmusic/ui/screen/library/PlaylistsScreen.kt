@@ -82,7 +82,9 @@ import simpmusic.composeapp.generated.resources.playlists
 import simpmusic.composeapp.generated.resources.playlists_empty
 import simpmusic.composeapp.generated.resources.playlists_not_imported
 import simpmusic.composeapp.generated.resources.playlists_on_spotify
+import simpmusic.composeapp.generated.resources.playlists_on_apple_music
 import simpmusic.composeapp.generated.resources.playlists_on_youtube
+import simpmusic.composeapp.generated.resources.apple_music
 import simpmusic.composeapp.generated.resources.playlists_origin_local
 import simpmusic.composeapp.generated.resources.playlists_origin_spotify
 import simpmusic.composeapp.generated.resources.playlists_origin_youtube
@@ -90,8 +92,8 @@ import simpmusic.composeapp.generated.resources.playlists_yours
 
 /**
  * Every playlist in one place: the ones in the app, each labelled by where it came from, then the
- * signed-in YouTube account's playlists (live, nothing copied), then the Spotify ones not imported
- * yet, each with an Import button. Replaces the separate "Your playlists" and "Your YouTube playlists" chips.
+ * signed-in YouTube account's playlists (live, nothing copied), then the Spotify and Apple Music ones
+ * not imported yet, each with an Import button. Replaces the separate "Your playlists" and "Your YouTube playlists" chips.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,8 +110,9 @@ fun PlaylistsScreen(
     var showCreate by rememberSaveable { mutableStateOf(false) }
 
     // Account playlists already in the app are listed once, up top, not again as "not imported".
-    val importedIds = local.orEmpty().mapNotNull { it.sourceId }.toSet()
-    val spotifyNotImported = state.spotifyLibrary.orEmpty().filter { it.id !in importedIds }
+    val importedKeys = local.orEmpty().mapNotNull { it.sourceKey }.toSet()
+    val spotifyNotImported = state.spotifyLibrary.orEmpty().filter { it.key !in importedKeys }
+    val appleNotImported = state.appleLibrary.orEmpty().filter { it.key !in importedKeys }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -194,6 +197,29 @@ fun PlaylistsScreen(
                         NotImportedRow(source = source, onOpen = { viewModel.importOne(source) }, onImport = { viewModel.importOne(source) })
                     }
             }
+
+            // Only once signed in: the Import screen is where that is offered.
+            if (state.appleLoggedIn) {
+                item(key = "apple_header") { SectionHeader(stringResource(Res.string.playlists_on_apple_music)) }
+                when {
+                    state.appleLibrary == null && state.appleError != null ->
+                        item(key = "apple_error") {
+                            Text(
+                                state.appleError.orEmpty(),
+                                style = typo().bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                        }
+
+                    state.appleLibrary == null -> item(key = "apple_loading") { Loading() }
+
+                    else ->
+                        items(appleNotImported, key = { "am_${it.key}" }) { source ->
+                            NotImportedRow(source = source, onOpen = { viewModel.importOne(source) }, onImport = { viewModel.importOne(source) })
+                        }
+                }
+            }
         }
 
         TopAppBar(
@@ -231,9 +257,9 @@ fun PlaylistsScreen(
                 viewModel.dismissRun()
                 navController.navigate(LocalPlaylistDestination(id))
             },
-            onSpotifyLogin = {
+            onLogin = { service ->
                 viewModel.dismissRun()
-                navController.navigate(SpotifyLoginDestination)
+                navController.navigateToImportLogin(service)
             },
         )
     }
@@ -273,7 +299,7 @@ private fun LocalRow(
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OriginTag(row.origin)
-                if (row.origin == PlaylistOrigin.SPOTIFY && row.sourceId == ImportSource.LIKED_SONGS) {
+                if (row.inFavorites) {
                     Spacer(Modifier.width(4.dp))
                     Tag(stringResource(Res.string.liked_in_favorites), MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -288,12 +314,13 @@ private fun LocalRow(
     }
 }
 
-/** A small label saying where a playlist came from; colour only separates the three. */
+/** A small label saying where a playlist came from; colour only separates them. */
 @Composable
 private fun OriginTag(origin: PlaylistOrigin) {
     val (text, color) =
         when (origin) {
             PlaylistOrigin.SPOTIFY -> stringResource(Res.string.playlists_origin_spotify) to Color(0xFF1DB954)
+            PlaylistOrigin.APPLE_MUSIC -> stringResource(Res.string.apple_music) to Color(0xFFFA2D48)
             PlaylistOrigin.YOUTUBE -> stringResource(Res.string.playlists_origin_youtube) to Color(0xFFFF4E45)
             PlaylistOrigin.LOCAL -> stringResource(Res.string.playlists_origin_local) to MaterialTheme.colorScheme.onSurfaceVariant
         }
