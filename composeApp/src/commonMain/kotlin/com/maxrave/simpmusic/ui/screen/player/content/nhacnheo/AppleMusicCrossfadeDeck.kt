@@ -185,7 +185,9 @@ internal fun rememberCrossfadeMixWord(seed: String): String {
 /**
  * Draws the deck over the artwork rectangle. [topFade] / [bottomFade] are the cover's own dissolving
  * edges, applied to whichever cover fills the rectangle so it matches the pager's cover exactly at
- * the hand-over.
+ * the hand-over. [restingCover] is where the cover sits outside a fade, when that is not the whole
+ * rectangle (the Desktop mini player's small cover at the bar's start), with [restingCorner] its
+ * corner there.
  */
 @Composable
 internal fun AppleMusicCrossfadeDeck(
@@ -193,6 +195,8 @@ internal fun AppleMusicCrossfadeDeck(
     topFade: Dp,
     bottomFade: Dp,
     modifier: Modifier = Modifier,
+    restingCover: ((width: Float, height: Float) -> Rect)? = null,
+    restingCorner: Dp = 0.dp,
 ) {
     if (!state.active) return
     val outgoing = state.outgoing ?: return
@@ -203,7 +207,7 @@ internal fun AppleMusicCrossfadeDeck(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val w = with(density) { maxWidth.toPx() }
         val h = with(density) { maxHeight.toPx() }
-        val full = Rect(0f, 0f, w, h)
+        val full = restingCover?.invoke(w, h) ?: Rect(0f, 0f, w, h)
         // Both covers and the particle stream between them fit across the width.
         val size = minOf(h * 0.78f, w * 0.36f)
         val gap = w * 0.16f
@@ -242,6 +246,7 @@ internal fun AppleMusicCrossfadeDeck(
         }
 
         val corner = with(density) { COVER_CORNER.toPx() }
+        val restCorner = with(density) { restingCorner.toPx() }
         val shadow = with(density) { 18.dp.toPx() }
         val d = state.deck.value
         // Only the cover that fills the rectangle carries the dissolving edges, fading them out as
@@ -270,7 +275,7 @@ internal fun AppleMusicCrossfadeDeck(
             url = outgoing.coverUrl,
             onColor = { outgoingColor = it },
             rect = ::leftRect,
-            corner = { corner * state.deck.value },
+            corner = { restCorner + (corner - restCorner) * state.deck.value },
             elevation = { shadow * state.deck.value },
             alpha = {
                 val dim = 1f - 0.45f * state.mix.value
@@ -291,7 +296,7 @@ internal fun AppleMusicCrossfadeDeck(
             url = incoming.coverUrl,
             onColor = { incomingColor = it },
             rect = ::rightRect,
-            corner = { corner * state.deck.value },
+            corner = { restCorner + (corner - restCorner) * state.deck.value },
             elevation = { shadow * state.deck.value },
             alpha = { if (state.exiting) 1f else state.deck.value.coerceAtLeast(0.001f) },
             rotation = { TILT_DEGREES * state.deck.value },

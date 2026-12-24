@@ -304,6 +304,9 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                 size = DpSize(1500.dp, 860.dp),
             )
         var isVisible by remember { mutableStateOf(true) }
+        // The mini player that took the main window's place when it was closed mid-song; it leaves
+        // again when the main window comes back.
+        var miniOpenedByClose by remember { mutableStateOf(false) }
         val showNotificationPermissionDialog by
             desktopNotificationManager.shouldShowPermissionDialog.collectAsState()
         // The single-instance guard now runs before startKoin (top of
@@ -316,6 +319,10 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             DesktopDeepLinkHandler.consumePendingUri()
             DesktopRestoreSignal.requests.collect {
                 isVisible = true
+                if (miniOpenedByClose) {
+                    miniOpenedByClose = false
+                    MiniPlayerManager.isOpen = false
+                }
                 windowState.isMinimized = false
                 DesktopDeepLinkHandler.consumePendingUri()
             }
@@ -377,6 +384,11 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
         Window(
             onCloseRequest = {
                 isVisible = false
+                // Closed while music plays: the mini player stands in for the window.
+                if (sharedViewModel.controllerState.value.isPlaying && !MiniPlayerManager.isOpen) {
+                    MiniPlayerManager.isOpen = true
+                    miniOpenedByClose = true
+                }
             },
             title = stringResource(Res.string.app_name),
             icon = painterResource(Res.drawable.circle_app_icon),
@@ -544,8 +556,19 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
         if (MiniPlayerManager.isOpen) {
             MiniPlayerWindow(
                 sharedViewModel = sharedViewModel,
+                // The same restore the tray uses: shows the main window, raises it, and closes a
+                // mini player that was only standing in for it.
+                onOpenApp = { DesktopRestoreSignal.request() },
                 onCloseRequest = {
                     MiniPlayerManager.isOpen = false
+                    miniOpenedByClose = false
+                    // With the main window closed, the mini player is all that is left of the app,
+                    // so closing it quits. Beside an open main window it only closes itself.
+                    if (!isVisible) {
+                        mediaPlayerHandler.release()
+                        Sentry.endSession()
+                        exitApplication()
+                    }
                 },
             )
         }

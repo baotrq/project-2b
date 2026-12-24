@@ -27,6 +27,7 @@ import simpmusic.composeapp.generated.resources.fork_update_found
 import simpmusic.composeapp.generated.resources.fork_update_mac_ready
 import simpmusic.composeapp.generated.resources.fork_update_none
 import simpmusic.composeapp.generated.resources.fork_update_windows_ready
+import simpmusic.composeapp.generated.resources.fork_update_windows_setup_ready
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
@@ -67,7 +68,7 @@ object DesktopForkUpdater {
     private val json = Json { ignoreUnknownKeys = true }
     private var currentVersion = ""
 
-    /** The site's name for this machine's file: "mac-arm", "mac-intel" or "windows"; null elsewhere. */
+    /** The site's name for this machine's file: "mac-arm", "mac-intel" or "windows-setup"; null elsewhere. */
     private val platform: String? by lazy { platformKey() }
 
     @Volatile
@@ -191,7 +192,12 @@ object DesktopForkUpdater {
         if (!ForkBuildCheck.downloading.compareAndSet(expect = false, update = true)) return
         try {
             val file = download(release)
-            if (platform == "windows") {
+            if (file.name.endsWith(".exe", ignoreCase = true)) {
+                // The setup.exe (desktopApp/installer/simpmusic.iss) ends this app itself, installs
+                // over it without asking anything, and opens the new one.
+                ProcessBuilder(file.absolutePath, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART").start()
+                ForkBuildCheck.status.value = getString(Res.string.fork_update_windows_setup_ready)
+            } else if (platform == WINDOWS) {
                 val bat = unzip(file).walkTopDown().first { it.name.equals("install.bat", ignoreCase = true) }
                 // `start` gives the script a console window of its own; it asks for admin rights itself.
                 ProcessBuilder("cmd.exe", "/c", "start", "", bat.absolutePath).directory(bat.parentFile).start()
@@ -214,7 +220,7 @@ object DesktopForkUpdater {
     /** Into Downloads on a Mac, where the user expects a DMG; into a temp folder on Windows. Reused if already complete. */
     private suspend fun download(release: Release): File {
         val folder =
-            if (platform == "windows") {
+            if (platform == WINDOWS) {
                 File(System.getProperty("java.io.tmpdir"), "nhacnheo-update")
             } else {
                 File(System.getProperty("user.home"), "Downloads")
@@ -274,13 +280,17 @@ object DesktopForkUpdater {
         return dest
     }
 
+    // The setup.exe has a platform name of its own: copies installed from the earlier .msix zip read
+    // "windows", and would try to unzip an .exe published under it.
+    private const val WINDOWS = "windows-setup"
+
     private fun platformKey(): String? {
         val os = System.getProperty("os.name").orEmpty().lowercase()
         val arch = System.getProperty("os.arch").orEmpty().lowercase()
         return when {
             // An Intel build on Apple Silicon runs under Rosetta and sees x86_64; it is offered the native build.
             os.contains("mac") -> if (arch == "aarch64" || arch == "arm64" || runsUnderRosetta()) "mac-arm" else "mac-intel"
-            os.contains("win") -> "windows"
+            os.contains("win") -> WINDOWS
             else -> null
         }
     }

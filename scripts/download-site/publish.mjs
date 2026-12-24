@@ -18,7 +18,7 @@ import { parseArgs } from "node:util";
 
 const SITE = process.env.SITE_URL ?? "https://nhacnheo.pages.dev";
 const BUCKET = "nhac-nheo-files";
-const PLATFORMS = ["android", "android-universal", "android-vivo", "windows", "mac-arm", "mac-intel"];
+const PLATFORMS = ["android", "android-universal", "android-vivo", "windows", "windows-setup", "mac-arm", "mac-intel"];
 const here = dirname(fileURLToPath(import.meta.url));
 
 const { values: flags, positionals } = parseArgs({
