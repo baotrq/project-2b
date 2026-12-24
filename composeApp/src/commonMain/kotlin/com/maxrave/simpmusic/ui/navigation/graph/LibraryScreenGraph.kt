@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.maxrave.simpmusic.ui.navigation.destination.library.ImportPlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
@@ -18,7 +17,7 @@ fun NavGraphBuilder.libraryScreenGraph(
     innerPadding: PaddingValues,
     navController: NavController,
 ) {
-    composable<LibraryDynamicPlaylistDestination> { entry ->
+    screen<LibraryDynamicPlaylistDestination> { entry ->
         val data = entry.toRoute<LibraryDynamicPlaylistDestination>()
         LibraryDynamicPlaylistScreen(
             innerPadding = innerPadding,
@@ -27,7 +26,7 @@ fun NavGraphBuilder.libraryScreenGraph(
         )
     }
 
-    composable<ImportPlaylistDestination> { entry ->
+    screen<ImportPlaylistDestination> { entry ->
         ImportPlaylistScreen(
             innerPadding = innerPadding,
             navController = navController,
@@ -35,7 +34,7 @@ fun NavGraphBuilder.libraryScreenGraph(
         )
     }
 
-    composable<PlaylistsDestination> {
+    screen<PlaylistsDestination> {
         PlaylistsScreen(
             innerPadding = innerPadding,
             navController = navController,

@@ -46,7 +46,9 @@ kotlin {
     }
     android {
         namespace = "com.maxrave.simpmusic.composeapp"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
         minSdk = 26
         withJava()
         androidResources {
@@ -57,17 +59,16 @@ kotlin {
         }
     }
 
-//    listOf(
-//        iosArm64(),
-//        iosSimulatorArm64()
-//    ).forEach { iosTarget ->
-//        iosTarget.binaries.framework {
-//            baseName = "ComposeApp"
-//            isStatic = true
-//        }
-//    }
+    // The iOS port is in progress. Opt in to compile/link diagnostics without
+    // making the unfinished Native source sets part of normal Android/Desktop builds.
+    // The framework the Xcode app links is built by :iosFramework, which exports only what Swift calls.
+    if (providers.gradleProperty("enableIos").map(String::toBoolean).getOrElse(false)) {
+        iosArm64()
+        iosSimulatorArm64()
+    }
 
     jvm()
+    applyDefaultHierarchyTemplate()
 
     sourceSets {
         dependencies {
@@ -75,9 +76,12 @@ kotlin {
             val koinBom = project.dependencies.platform(libs.koin.bom)
             implementation(composeBom)
             implementation(koinBom)
-            implementation(libs.commons.io)
         }
         androidMain.dependencies {
+            implementation(libs.commons.io)
+            // Was in commonMain; androidx ui-tooling-preview ships no iOS variant.
+            implementation(libs.ui.tooling.preview)
+            api(libs.coil.network.okhttp)
             api(project.dependencies.platform(libs.koin.bom))
             api(libs.koin.android)
             implementation(libs.koin.androidx.compose)
@@ -109,18 +113,16 @@ kotlin {
                 implementation(projects.wearBridgeEmpty)
             }
 
-            // Login sync QR scanner: CameraX + ZXing, not ML Kit, which F-Droid rejects as proprietary
+            // QR codes and their scanner: CameraX + ZXing, not ML Kit, which F-Droid rejects as proprietary
             implementation(libs.camera.camera2)
             implementation(libs.camera.lifecycle)
             implementation(libs.camera.view)
+            implementation(libs.zxing.core)
 
             // Login WebViews: startUpWebView moves Chromium startup off the main thread
             implementation(libs.androidx.webkit)
         }
         commonMain.dependencies {
-            // QR codes: drawn on both platforms (login sync, sync setup), read by the Android scanner.
-            // commonMain targets only Android and JVM, so a JVM library is fine here.
-            implementation(libs.zxing.core)
             implementation(libs.runtime)
             implementation(libs.foundation)
             implementation(libs.compose.material3)
@@ -134,11 +136,11 @@ kotlin {
             implementation(libs.compose.material3.adaptive)
             implementation(libs.compose.material.ripple)
 
-            implementation(libs.ui.tooling.preview)
 
             // Other module
             api(projects.common)
             api(projects.domain)
+            api(projects.ktorExt)
             implementation(projects.data)
 
             // Last.fm (gated: real scrobbler for full builds, no-op stub for FOSS builds).
@@ -149,6 +151,10 @@ kotlin {
             } else {
                 api(projects.lastfmEmpty)
             }
+            // `api` for the same reason: :androidApp hands it the Discord application id at startup.
+            api(projects.discord)
+            // ListenBrainz: Settings checks a pasted token before saving it.
+            implementation(projects.listenbrainz)
 
             // Navigation Compose
             implementation(libs.navigation.compose)
@@ -158,7 +164,7 @@ kotlin {
 
             // Coil
             api(libs.coil.compose)
-            api(libs.coil.network.okhttp)
+            api(libs.coil.network.core)
             api(libs.kmpalette.core)
             api(libs.kmpalette.network)
             implementation(libs.materialkolor)
@@ -195,10 +201,20 @@ kotlin {
             implementation(libs.liquid.glass)
             implementation(libs.liquid.glass.shape)
         }
+        findByName("iosMain")?.dependencies {
+            implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil3.get()}")
+            implementation(libs.ktor.client.darwin)
+            // Crash reporting with its own DSN (SENTRY_DSN_IOS); iOS has no FOSS build to keep it out of.
+            implementation(libs.sentry.kmp)
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
         jvmMain.dependencies {
+            implementation(libs.commons.io)
+            // Was in commonMain; androidx ui-tooling-preview ships no iOS variant.
+            implementation(libs.ui.tooling.preview)
+            api(libs.coil.network.okhttp)
             // Desktop app entry (main.kt), jpackage/Conveyor
             // packaging, and tray icon live in :desktopApp per the
             // JetBrains 2026 KMP default structure. This module keeps the
@@ -208,9 +224,12 @@ kotlin {
             implementation(libs.sentry.jvm)
             implementation(libs.native.tray)
             implementation(libs.nucleus.core.runtime)
-            // Paints the native Windows title bar (already at runtime through the mpv module).
-            implementation(libs.jna)
             implementation(projects.mediaJvmUi)
+            // Native desktop window handling: title bar colours, AppKit drags and Win32 borderless fullscreen.
+            implementation(libs.jna)
+            implementation(libs.jna.platform)
+            // QR codes
+            implementation(libs.zxing.core)
         }
     }
 }
@@ -771,7 +790,7 @@ val mpvBundleAll by tasks.registering {
  */
 val mpvNativesChecksums =
     mapOf(
-        "linux-x64" to "f583c29531355f83579b9f5509424c659bed2a122624a03d47fb41682afb24c4",
+        "linux-x64" to "26bbc41a94d9c4c5111504cdfecfeefd62b64c729d555d86744d0271de1af1bd",
         "macos-arm64" to "e527daac8f6cc196324ea6f0ce54d119d04450af9795ff2856c1891806c1d5e0",
         "macos-x64" to "95170ea54e1f637fdee148a9efd97993c305a92e233b8478d3764fbecce3eb02",
         "windows-x64" to "256f17cf402c7583b8684d5a7cf585ad1b59695469219671f4887b9d8d272a99",
@@ -873,6 +892,11 @@ buildkonfig {
                 )
                 buildConfigField(
                     STRING,
+                    "sentryDsnIos",
+                    properties.getProperty("SENTRY_DSN_IOS") ?: "",
+                )
+                buildConfigField(
+                    STRING,
                     "lastfmApiKey",
                     properties.getProperty("LASTFM_API_KEY") ?: "",
                 )
@@ -881,18 +905,28 @@ buildkonfig {
                     "lastfmSecret",
                     properties.getProperty("LASTFM_SECRET") ?: "",
                 )
+                buildConfigField(
+                    STRING,
+                    "discordClientId",
+                    properties.getProperty("DISCORD_CLIENT_ID") ?: "",
+                )
             } catch (e: Exception) {
                 println("Failed to load secrets from local.properties: ${e.message}")
                 buildConfigField(STRING, "sentryDsn", "")
+                buildConfigField(STRING, "sentryDsnIos", "")
                 buildConfigField(STRING, "lastfmApiKey", "")
                 buildConfigField(STRING, "lastfmSecret", "")
+                buildConfigField(STRING, "discordClientId", "")
             }
         } else {
             buildConfigField(STRING, "sentryDsn", "")
+            buildConfigField(STRING, "sentryDsnIos", "")
             // A FOSS build ships no Last.fm credentials, so `isLastfmAvailable()` stays false and
             // the feature hides itself. The stub module is linked in this flavour anyway.
             buildConfigField(STRING, "lastfmApiKey", "")
             buildConfigField(STRING, "lastfmSecret", "")
+            // No Discord application either, so Rich Presence keeps going through kizzy.
+            buildConfigField(STRING, "discordClientId", "")
         }
     }
 }

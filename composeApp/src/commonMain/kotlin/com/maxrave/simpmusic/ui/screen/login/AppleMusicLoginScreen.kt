@@ -154,7 +154,7 @@ fun AppleMusicLoginScreen(
                     )
                 }
             } else {
-                AndroidSignIn(signIn = { signIn(it) })
+                WebSignIn(signIn = { signIn(it) })
             }
         }
 
@@ -205,7 +205,7 @@ fun AppleMusicLoginScreen(
  * rather than when a page finishes.
  */
 @Composable
-private fun AndroidSignIn(signIn: suspend (String) -> Boolean) {
+private fun WebSignIn(signIn: suspend (String) -> Boolean) {
     // Asking for cookies before the WebView has started would load it on the main thread.
     var pageLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(pageLoaded) {

@@ -2,6 +2,7 @@ package com.maxrave.simpmusic.viewModel
 
 import org.koin.core.component.inject
 import com.maxrave.domain.repository.PlaylistImportRepository
+import com.maxrave.simpmusic.extension.removeIfCompat
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.common.LibraryChipType
@@ -162,6 +163,10 @@ class LibraryViewModel(
                 LibraryCollectionPreview(newest.size, newest.mapNotNull { it.thumbnail?.takeIf(String::isNotBlank) }.take(3))
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** The Replay Mix card's count and top artwork, read each time the screen is shown: it changes daily. */
+    private val _replayMixPreview: MutableStateFlow<LibraryCollectionPreview?> = MutableStateFlow(null)
+    val replayMixPreview: StateFlow<LibraryCollectionPreview?> get() = _replayMixPreview.asStateFlow()
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val youtubeLoggedIn = dataStoreManager.loggedIn.mapLatest { it == DataStoreManager.TRUE }
 
@@ -199,6 +204,12 @@ class LibraryViewModel(
         }
     }
 
+    fun refreshReplayMixPreview() {
+        viewModelScope.launch {
+            val songs = loadReplayMixSongs(analyticsRepository, songRepository)
+            _replayMixPreview.value = LibraryCollectionPreview(songs.size, songs.mapNotNull { it.thumbnails }.take(3))
+        }
+    }
     fun setCurrentScreen(chipType: LibraryChipType) {
         screenChosen = true
         _currentScreen.value = chipType
@@ -218,9 +229,9 @@ class LibraryViewModel(
                     }.let {
                         temp.remove(it)
                     }
-                temp.removeIf { it is SongEntity && it.inLibrary == Config.REMOVED_SONG_DATE_TIME }
+                temp.removeIfCompat { it is SongEntity && it.inLibrary == Config.REMOVED_SONG_DATE_TIME }
                 if (dataStoreManager.loggedIn.first() == DataStoreManager.TRUE) {
-                    temp.removeIf { it is PlaylistEntity && it.id == "LM" }
+                    temp.removeIfCompat { it is PlaylistEntity && it.id == "LM" }
                     temp.add(
                         PlaylistEntity(
                             title = getString(Res.string.youtube_liked_music),

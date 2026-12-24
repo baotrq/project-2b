@@ -15,11 +15,13 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlin.time.Clock
 
 private const val TAG = "SongLyricsSync"
 
@@ -64,7 +66,7 @@ object SongLyricsSync {
     private fun syncedAtKey(videoId: String) = "lyrics_song_synced_at_$videoId"
 
     /** The server names objects in lowercase and video ids are case-sensitive, so the id goes hex-encoded. */
-    private fun remoteKey(videoId: String) = "sl_" + videoId.encodeToByteArray().joinToString("") { "%02x".format(it) }
+    private fun remoteKey(videoId: String) = "sl_" + videoId.encodeToByteArray().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
     private suspend fun fetch(videoId: String): Remote {
         val (base, secret) = PlaybackSync.server() ?: return Remote(false, null)
@@ -89,9 +91,9 @@ object SongLyricsSync {
     suspend fun pull(
         videoId: String,
         dataStore: DataStoreManager,
-    ) {
+    ): Boolean {
         val remote = fetch(videoId)
-        if (!remote.reached) return
+        if (!remote.reached) return false
         val local = dataStore.getString(syncedAtKey(videoId)).first()?.toLongOrNull()
         val state = remote.state
         if (state == null) {
@@ -106,9 +108,9 @@ object SongLyricsSync {
             ) {
                 push(videoId, dataStore)
             }
-            return
+            return false
         }
-        if (state.updatedAt <= (local ?: 0L)) return
+        if (state.updatedAt <= (local ?: 0L)) return false
         withContext(Dispatchers.IO) {
             when {
                 state.lyrics != null -> CustomLyrics.write(videoId, state.lyrics)
@@ -121,6 +123,7 @@ object SongLyricsSync {
         Logger.i(TAG, "Took the lyrics fixes for $videoId from another device")
         // The server lost (or never had) lyrics this device still holds: put them back.
         if (state.lyrics == null && !state.lyricsRemoved && CustomLyrics.exists(videoId)) push(videoId, dataStore)
+        return true
     }
 
     /**
@@ -154,7 +157,7 @@ object SongLyricsSync {
                     captionTrack = dataStore.getString(captionTrackKey(videoId)).first().orEmpty(),
                     lyrics = lyrics,
                     lyricsRemoved = removed && lyrics == null,
-                    updatedAt = System.currentTimeMillis(),
+                    updatedAt = Clock.System.now().toEpochMilliseconds(),
                 )
             dataStore.putString(syncedAtKey(videoId), state.updatedAt.toString())
             // ponytail: no retry; a push made offline is only retried if the server has nothing for the song.

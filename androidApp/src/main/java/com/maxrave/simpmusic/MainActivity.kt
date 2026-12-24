@@ -41,7 +41,6 @@ import com.maxrave.domain.mediaservice.handler.ToastType
 import com.maxrave.domain.repository.LibrarySyncPhoneRepository
 import com.maxrave.logger.Logger
 import com.maxrave.media3.di.setServiceActivitySession
-import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.expect.ui.rememberDesktopModeScale
 import com.maxrave.simpmusic.extension.applyPhoneOrientationLock
 import com.maxrave.simpmusic.service.test.notification.NotifyWork
@@ -55,7 +54,6 @@ import kotlinx.coroutines.runBlocking
 import multiplatform.network.cmptoast.AppContext
 import org.koin.android.ext.android.inject
 import org.koin.core.context.loadKoinModules
-import org.koin.core.context.unloadKoinModules
 import org.koin.dsl.module
 import org.simpmusic.crashlytics.pushPlayerError
 import pub.devrel.easypermissions.EasyPermissions
@@ -67,9 +65,14 @@ private var lastLibrarySyncAt = 0L
 
 // The activity whose display toasts currently go to (see onStart).
 private var toastActivity: java.lang.ref.WeakReference<MainActivity>? = null
+// Process-wide. SharedViewModel now lives as long as the process, so its init counts only the
+// first activity as an app open; later ones (reopened, rotated, theme/language) are counted in
+// onCreate, as the old per-activity rebuild did. Main thread only.
+private var activityCount = 0
 
 @Suppress("DEPRECATION")
 class MainActivity : AppCompatActivity() {
+    private val isFirstActivity = ++activityCount == 1
     val viewModel: SharedViewModel by inject()
     val mediaPlayerHandler by inject<MediaPlayerHandler>()
     val dataStoreManager: DataStoreManager by inject()
@@ -105,6 +108,7 @@ class MainActivity : AppCompatActivity() {
         startMusicService()
         // Every return to the screen asks; the pass itself runs at most once a day.
         viewModel.runSmartDownloadsIfDue()
+        viewModel.runPlaylistUpdatesIfDue()
         syncLibraryIfDue()
     }
 
@@ -151,9 +155,10 @@ class MainActivity : AppCompatActivity() {
                 single<AppCompatActivity> { this@MainActivity }
             },
         )
-        // Recreate view model to fix the issue of view model not getting data from the service
-        unloadKoinModules(viewModelModule)
-        loadKoinModules(viewModelModule)
+        // viewModelModule is loaded once, by the Application. Reloading it here built a new
+        // SharedViewModel per activity while the old one's collectors kept running, so every track
+        // fetched lyrics, canvas and the AI translation once per leftover instance.
+        if (!isFirstActivity) viewModel.countAppOpen()
         VersionManager.initialize()
         // Fork: no check DURING startup; ForkUpdater waits, then shows anything newer as a card on Home.
         if (ForkUpdater.isAvailable) {
@@ -293,7 +298,6 @@ class MainActivity : AppCompatActivity() {
         if (shouldStopMusicService && shouldUnbind && isFinishing) {
             viewModel.isServiceRunning = false
         }
-        unloadKoinModules(viewModelModule)
         // The lambdas hold this activity; a recreated one has already put its own in.
         if (isFinishing) {
             ForkBuildCheck.check = null
@@ -322,6 +326,10 @@ class MainActivity : AppCompatActivity() {
                         runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.EXPLICIT_CONTENT_BLOCKED) },
                     )
                 }
+
+                    is ToastType.NotDownloaded -> {
+                        runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.OFFLINE_ONLY_NOT_DOWNLOADED) }
+                    }
 
                 is ToastType.PlayerError -> {
                     // Shows the "proxy isn't working" dialog instead when the proxy from Settings is down.

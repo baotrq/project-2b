@@ -17,8 +17,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -27,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -59,6 +63,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -67,7 +72,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -78,6 +83,15 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import simpmusic.composeapp.generated.resources.share_as_image
+import com.maxrave.simpmusic.ui.icon.Photo
+import com.maxrave.simpmusic.ui.component.share.ShareItemSheet
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
+import simpmusic.composeapp.generated.resources.looking_up
+import simpmusic.composeapp.generated.resources.genres
+import kotlinx.coroutines.flow.flowOf
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -95,12 +109,16 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -109,8 +127,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
@@ -118,39 +141,54 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.kyant.backdrop.backdrops.rememberBackdrop as rememberDrawnBackdrop
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
 import com.maxrave.data.io.readLocalImageBytes
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.utils.isEndlessQueueId
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
+import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.importdata.ImportService
 import com.maxrave.domain.data.model.download.DownloadProgress
 import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.data.model.metadata.YouTubeCaptionTrack
+import com.maxrave.domain.data.model.lyrics.LyricsSource
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.AddToQueueBlock
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
+import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.mediaservice.handler.addToQueueBlock
 import com.maxrave.domain.repository.LocalPlaylistRepository
+import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.utils.FilterState
 import com.maxrave.domain.utils.connectArtists
 import com.maxrave.domain.utils.toListName
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.copyToClipboard
 import com.maxrave.simpmusic.expect.shareUrl
+import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
+import com.maxrave.simpmusic.expect.ui.LocalAppWindowHeight
+import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.expect.ui.persistPickedImage
 import com.maxrave.simpmusic.expect.ui.photoPickerResult
+import com.maxrave.simpmusic.expect.ui.rememberDisplayCornerRadius
 import com.maxrave.simpmusic.extension.displayNameRes
 import com.maxrave.simpmusic.extension.greyScale
 import com.maxrave.simpmusic.extension.titleMarquee
+import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.icon.AccessAlarm
 import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.AddCircleOutline
 import com.maxrave.simpmusic.ui.icon.AddPhotoAlternate
 import com.maxrave.simpmusic.ui.icon.Album
+import com.maxrave.simpmusic.ui.icon.Block
 import com.maxrave.simpmusic.ui.icon.CheckCircle
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.ContentCopy
@@ -186,17 +224,24 @@ import com.maxrave.simpmusic.ui.screen.player.content.stripRichSyncTimestamps
 import com.maxrave.simpmusic.ui.icon.Speed
 import com.maxrave.simpmusic.ui.icon.Sync
 import com.maxrave.simpmusic.ui.icon.SyncDisabled
+import com.maxrave.simpmusic.ui.icon.ThumbDown
 import com.maxrave.simpmusic.ui.icon.ThumbDownOutline
 import com.maxrave.simpmusic.ui.icon.Tune
 import com.maxrave.simpmusic.ui.icon.Update
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
+import com.maxrave.simpmusic.ui.theme.ArtworkShape
+import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
+import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
+import com.maxrave.simpmusic.ui.theme.LocalSheetOverDarkScreen
+import com.maxrave.simpmusic.ui.theme.SheetTheme
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetUIEvent
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetViewModel
 import com.maxrave.simpmusic.viewModel.LyricsProvider
 import com.maxrave.simpmusic.viewModel.SharedViewModel
+import com.maxrave.simpmusic.viewModel.SleepTimerChoice
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.map
@@ -207,6 +252,7 @@ import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -226,8 +272,11 @@ import simpmusic.composeapp.generated.resources.better_lyrics
 import simpmusic.composeapp.generated.resources.kugou
 import simpmusic.composeapp.generated.resources.lrc_red
 import simpmusic.composeapp.generated.resources.megalobiz
+import simpmusic.composeapp.generated.resources.netease
+import simpmusic.composeapp.generated.resources.simpmusic_lyrics
 import simpmusic.composeapp.generated.resources.youtube_music_lyrics
 import simpmusic.composeapp.generated.resources.bitrate
+import simpmusic.composeapp.generated.resources.block_song_or_artist
 import simpmusic.composeapp.generated.resources.bpm
 import simpmusic.composeapp.generated.resources.can_not_be_empty
 import simpmusic.composeapp.generated.resources.cancel
@@ -242,7 +291,6 @@ import simpmusic.composeapp.generated.resources.delete_playlist
 import simpmusic.composeapp.generated.resources.delete_song_from_playlist
 import simpmusic.composeapp.generated.resources.description
 import simpmusic.composeapp.generated.resources.dislike_on_youtube
-import simpmusic.composeapp.generated.resources.disliked
 import simpmusic.composeapp.generated.resources.disliking
 import simpmusic.composeapp.generated.resources.download
 import simpmusic.composeapp.generated.resources.download_disabled_live
@@ -257,11 +305,13 @@ import simpmusic.composeapp.generated.resources.edit_title
 import simpmusic.composeapp.generated.resources.endless_queue
 import simpmusic.composeapp.generated.resources.error_occurred
 import simpmusic.composeapp.generated.resources.extract_source
+import simpmusic.composeapp.generated.resources.find_other_lyrics
 import simpmusic.composeapp.generated.resources.itag
 import simpmusic.composeapp.generated.resources.key
 import simpmusic.composeapp.generated.resources.like
 import simpmusic.composeapp.generated.resources.like_and_dislike
 import simpmusic.composeapp.generated.resources.liked
+import simpmusic.composeapp.generated.resources.liked_songs_count
 import simpmusic.composeapp.generated.resources.list_all_cookies_of_this_page
 import simpmusic.composeapp.generated.resources.lrclib
 import simpmusic.composeapp.generated.resources.lyrics
@@ -274,6 +324,7 @@ import simpmusic.composeapp.generated.resources.line_synced
 import simpmusic.composeapp.generated.resources.unsynced
 import simpmusic.composeapp.generated.resources.spotify
 import simpmusic.composeapp.generated.resources.lyrics_source_automatic
+import simpmusic.composeapp.generated.resources.youtube_transcript
 import simpmusic.composeapp.generated.resources.youtube_transcript_loading
 import simpmusic.composeapp.generated.resources.youtube_transcript_none
 import simpmusic.composeapp.generated.resources.youtube_transcript_sung_language
@@ -303,6 +354,8 @@ import simpmusic.composeapp.generated.resources.move_down
 import simpmusic.composeapp.generated.resources.move_up
 import simpmusic.composeapp.generated.resources.move_to_play_next
 import simpmusic.composeapp.generated.resources.delete_from_queue
+import simpmusic.composeapp.generated.resources.delete_lyrics
+import simpmusic.composeapp.generated.resources.delete_lyrics_confirm
 import simpmusic.composeapp.generated.resources.no_album
 import simpmusic.composeapp.generated.resources.no_description
 import simpmusic.composeapp.generated.resources.no_playlist_found
@@ -320,6 +373,7 @@ import simpmusic.composeapp.generated.resources.plays
 import simpmusic.composeapp.generated.resources.processing
 import simpmusic.composeapp.generated.resources.queue
 import simpmusic.composeapp.generated.resources.radio
+import simpmusic.composeapp.generated.resources.remove_dislike
 import simpmusic.composeapp.generated.resources.remove_download
 import simpmusic.composeapp.generated.resources.remove_from_cache
 import simpmusic.composeapp.generated.resources.save
@@ -330,13 +384,19 @@ import simpmusic.composeapp.generated.resources.search
 import simpmusic.composeapp.generated.resources.set
 import simpmusic.composeapp.generated.resources.share
 import simpmusic.composeapp.generated.resources.share_url
-import simpmusic.composeapp.generated.resources.simpmusic_lyrics
+import simpmusic.composeapp.generated.resources.sleep_end_of_album
+import simpmusic.composeapp.generated.resources.sleep_end_of_queue
 import simpmusic.composeapp.generated.resources.sleep_minutes
+import simpmusic.composeapp.generated.resources.sleep_radio_never_ends
+import simpmusic.composeapp.generated.resources.sleep_songs_hint
 import simpmusic.composeapp.generated.resources.sleep_timer
+import simpmusic.composeapp.generated.resources.sleep_timer_end_of_queue
 import simpmusic.composeapp.generated.resources.sleep_timer_end_of_song
 import simpmusic.composeapp.generated.resources.sleep_timer_off
 import simpmusic.composeapp.generated.resources.sleep_timer_set_error
+import simpmusic.composeapp.generated.resources.sleep_timer_songs_left
 import simpmusic.composeapp.generated.resources.sleep_timer_warning
+import simpmusic.composeapp.generated.resources.songs
 import simpmusic.composeapp.generated.resources.sort_by
 import simpmusic.composeapp.generated.resources.start_radio
 import simpmusic.composeapp.generated.resources.sync
@@ -353,20 +413,26 @@ import simpmusic.composeapp.generated.resources.your_playlists
 import simpmusic.composeapp.generated.resources.your_sp_dc_param_of_spotify_cookie
 import simpmusic.composeapp.generated.resources.your_youtube_cookie
 import simpmusic.composeapp.generated.resources.your_youtube_playlists
-import simpmusic.composeapp.generated.resources.youtube_transcript
 import simpmusic.composeapp.generated.resources.youtube_url
+import kotlin.math.sqrt
+import androidx.compose.material3.RadioButton
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Sentinel value used by SleepTimerBottomSheet to signal "end of current song"
-// Handle this in NowPlayingBottomSheetViewModel / SharedViewModel:
-//   if (minutes == END_OF_SONG_SENTINEL) → stop after current track finishes
-// ─────────────────────────────────────────────────────────────────────────────
-const val END_OF_SONG_SENTINEL = Int.MAX_VALUE
+// The options of SleepTimerBottomSheet that are not a number of minutes, beside the minute presets.
+private const val END_OF_SONG_PRESET = Int.MAX_VALUE
+private const val END_OF_QUEUE_PRESET = Int.MAX_VALUE - 1
+private const val SONGS_PRESET = Int.MAX_VALUE - 2
 
+// One song is "End of song", which has its own button.
+private const val MIN_SLEEP_SONGS = 2
+private const val MAX_SLEEP_SONGS = 99
+
+@OptIn(ExperimentalLayoutApi::class)
 @ExperimentalMaterial3Api
 @Composable
 fun InfoPlayerBottomSheet(
     onDismiss: () -> Unit,
+    // Opens the radio of a tapped genre chip; the host closes itself the way its other sheets do.
+    onOpenGenreRadio: (String) -> Unit = {},
     sharedViewModel: SharedViewModel = koinInject(),
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -384,6 +450,7 @@ fun InfoPlayerBottomSheet(
     val extractSource by sharedViewModel.extractSource.collectAsState()
     val downloadProgress by sharedViewModel.downloadFileProgress.collectAsStateWithLifecycle()
 
+    SheetTheme {
     ModalBottomSheet(
         onDismissRequest = {
             onDismiss()
@@ -674,6 +741,52 @@ fun InfoPlayerBottomSheet(
                     maxLines = 1,
                     textAlign = TextAlign.Center,
                 )
+                    // Genres (database 34): YouTube's genre chips for the song. Asked now when the row
+                    // has none, even with local tracking off, since the user opened this sheet.
+                    val genreVideoId = songEntity?.videoId
+                    val songGenres by remember(genreVideoId) {
+                        genreVideoId?.let { sharedViewModel.songGenres(it) } ?: flowOf(null)
+                    }.collectAsState(null)
+                    var lookingUpGenres by remember(genreVideoId) { mutableStateOf(genreVideoId != null) }
+                    LaunchedEffect(genreVideoId) {
+                        if (genreVideoId != null) sharedViewModel.lookUpGenres(genreVideoId)
+                        lookingUpGenres = false
+                    }
+                    Text(
+                        text = stringResource(Res.string.genres),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp),
+                        textAlign = TextAlign.Center,
+                        style = typo().labelMedium,
+                        color = rememberSurfaceDarkColors().content,
+                    )
+                    val shownGenres = songGenres
+                    if (!shownGenres.isNullOrEmpty()) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            shownGenres.forEach { genre ->
+                                Chip(text = genre.label, compact = true) {
+                                    sharedViewModel.genreRadioId(genre)?.let(onOpenGenreRadio)
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            text =
+                                stringResource(
+                                    if (shownGenres == null && lookingUpGenres) Res.string.looking_up else Res.string.unknown,
+                                ),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                            style = typo().bodyMedium,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 Text(
                     text = stringResource(Res.string.itag),
                     modifier =
@@ -1005,6 +1118,7 @@ fun InfoPlayerBottomSheet(
         }
     }
 }
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalCoroutinesApi::class, ExperimentalCoroutinesApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -1094,6 +1208,7 @@ fun QueueBottomSheet(
         )
     }
 
+    SheetTheme {
     ModalBottomSheet(
         onDismissRequest = {
             onDismiss()
@@ -1230,6 +1345,8 @@ fun QueueBottomSheet(
                             "${track.videoId}#$occurrence"
                         }
                     }
+                    // Wraps the list so the Desktop scrollbar can lie over its right edge; sized by the list alone.
+                    Box {
                 LazyColumn(
                     horizontalAlignment = Alignment.Start,
                     state = lazyListState,
@@ -1329,6 +1446,12 @@ fun QueueBottomSheet(
                         EndOfPage()
                     }
                 }
+                        VerticalScrollBar(
+                            scrollState = lazyListState,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                    }
+                }
             }
         }
     }
@@ -1407,14 +1530,20 @@ fun NowPlayingBottomSheet(
     song: SongEntity?,
     viewModel: NowPlayingBottomSheetViewModel = koinViewModel(),
     setSleepTimerEnable: Boolean = false,
+    /** Adds the Lyrics row: the source of this song's lyrics, and what to do about wrong ones. */
     changeMainLyricsProviderEnable: Boolean = false,
+    /** Upstream's name for the same switch, still passed by some call sites. */
     onNavigateToOtherScreen: () -> Unit = {},
     onDelete: (() -> Unit)? = null,
     onLibraryDelete: (() -> Unit)? = null,
     /** Set when opened from the "Cached" list: adds a row that drops the song from the player cache. */
     onRemoveFromCache: (() -> Unit)? = null,
-    /** Set while the song playing has no lyrics: adds Add lyrics under Main Lyrics Provider. */
+    /** Set for the song playing: adds Find other lyrics under Lyrics. */
+    onFindLyrics: (() -> Unit)? = null,
+    /** Set for the song playing: adds Add lyrics, under Find other lyrics. */
     onAddLyrics: (() -> Unit)? = null,
+    /** Set while lyrics are on screen: adds Delete lyrics in the same place, behind a confirm. */
+    onDeleteLyrics: (() -> Unit)? = null,
     /** Set when opened from a queue row: adds that row's move and delete actions at the top. */
     queuePosition: QueuePosition? = null,
     /**
@@ -1422,7 +1551,7 @@ fun NowPlayingBottomSheet(
      * rating is fetched) and only while signed in to YouTube; null hides the Dislike action.
      */
     youTubeDislike: YouTubeDislikeState? = null,
-    /** Called with the videoId of the track this sheet shows. */
+    /** Called with the videoId of the track this sheet shows, to dislike it or take its dislike back. */
     onYouTubeDislike: (videoId: String) -> Unit = {},
     dataStoreManager: DataStoreManager = koinInject<DataStoreManager>(),
 ) {
@@ -1444,8 +1573,12 @@ fun NowPlayingBottomSheet(
     var artist by remember { mutableStateOf(false) }
     var mainLyricsProvider by remember { mutableStateOf(false) }
     var tapAlongLines by remember { mutableStateOf<List<String>?>(null) }
+    var block by remember { mutableStateOf(false) }
+    var shareImage by remember { mutableStateOf(false) }
     var sleepTimer by remember { mutableStateOf(false) }
     var sleepTimerWarning by remember { mutableStateOf(false) }
+    // The delete the row was tapped for, kept while its confirm is open: it names the lyrics shown then.
+    var pendingDeleteLyrics by remember { mutableStateOf<(() -> Unit)?>(null) }
     var isBottomSheetVisible by rememberSaveable { mutableStateOf(false) }
     var changePlaybackSpeedPitch by remember { mutableStateOf(false) }
     val crossfadeEnabled by dataStoreManager.crossfadeEnabled.collectAsState(DataStoreManager.FALSE)
@@ -1503,19 +1636,15 @@ fun NowPlayingBottomSheet(
     }
 
     if (sleepTimer) {
-        SleepTimerBottomSheet(onDismiss = { sleepTimer = false }) { minutes: Int ->
+        SleepTimerBottomSheet(onDismiss = { sleepTimer = false }) { choice ->
             if (setSleepTimerEnable) {
-                viewModel.onUIEvent(
-                    NowPlayingBottomSheetUIEvent.SetSleepTimer(
-                        cancel = false,
-                        minutes = minutes,
-                    ),
-                )
+                viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.SetSleepTimer(choice))
             }
         }
     }
 
     if (sleepTimerWarning) {
+        SheetTheme {
         AlertDialog(
             containerColor = rememberSurfaceDarkColors().container,
             onDismissRequest = { sleepTimerWarning = false },
@@ -1523,9 +1652,7 @@ fun NowPlayingBottomSheet(
                 TextButton(onClick = {
                     sleepTimerWarning = false
                     viewModel.onUIEvent(
-                        NowPlayingBottomSheetUIEvent.SetSleepTimer(
-                            cancel = true,
-                        ),
+                            NowPlayingBottomSheetUIEvent.SetSleepTimer(choice = null),
                     )
                 }) {
                     Text(text = stringResource(Res.string.yes), style = typo().labelSmall)
@@ -1544,6 +1671,33 @@ fun NowPlayingBottomSheet(
             },
         )
     }
+    }
+
+    pendingDeleteLyrics?.let { delete ->
+        SheetTheme {
+            AlertDialog(
+                containerColor = rememberSurfaceDarkColors().container,
+                onDismissRequest = { pendingDeleteLyrics = null },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pendingDeleteLyrics = null
+                        delete()
+                        hideModalBottomSheet()
+                    }) {
+                        Text(text = stringResource(Res.string.delete), style = typo().labelSmall)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingDeleteLyrics = null }) {
+                        Text(text = stringResource(Res.string.cancel), style = typo().labelSmall)
+                    }
+                },
+                text = {
+                    Text(text = stringResource(Res.string.delete_lyrics_confirm), style = typo().bodyMedium)
+                },
+            )
+        }
+    }
 
     tapAlongLines?.let { lines ->
         TapAlongLyricsDialog(
@@ -1554,6 +1708,16 @@ fun NowPlayingBottomSheet(
                 tapAlongLines = null
                 hideModalBottomSheet()
             },
+        )
+    }
+
+    if (block) {
+        BlockSongOrArtistSheet(
+            videoId = uiState.songUIState.videoId,
+            title = uiState.songUIState.title,
+            thumbnail = uiState.songUIState.thumbnails,
+            songArtists = uiState.songUIState.listArtists,
+            onDismiss = { block = false },
         )
     }
 
@@ -1635,6 +1799,7 @@ fun NowPlayingBottomSheet(
                     DataStoreManager.KUGOU -> Res.string.kugou
                     DataStoreManager.MEGALOBIZ -> Res.string.megalobiz
                     DataStoreManager.YOUTUBE_MUSIC -> Res.string.youtube_music_lyrics
+                    LyricsSource.NETEASE.id -> Res.string.netease
                     else -> Res.string.simpmusic_lyrics
                 },
             )
@@ -1648,11 +1813,13 @@ fun NowPlayingBottomSheet(
                 DataStoreManager.BETTER_LYRICS,
                 DataStoreManager.LRC_RED,
                 DataStoreManager.KUGOU,
+                LyricsSource.NETEASE.id,
                 DataStoreManager.MEGALOBIZ,
                 DataStoreManager.YOUTUBE_MUSIC,
                 SongLyricsSync.NO_LYRICS,
             )
 
+        SheetTheme {
         AlertDialog(
             onDismissRequest = { mainLyricsProvider = false },
             containerColor = rememberSurfaceDarkColors().container,
@@ -1893,6 +2060,7 @@ fun NowPlayingBottomSheet(
             },
         )
     }
+    }
 
     if (isBottomSheetVisible) {
         ModalBottomSheet(
@@ -1904,18 +2072,10 @@ fun NowPlayingBottomSheet(
             scrimColor = Color.Black.copy(alpha = .5f),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            Card(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight(),
-                shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                ) {
+            SheetSurface(modifier = Modifier.fillMaxWidth().wrapContentHeight().heightIn(max = menuSheetMaxHeight())) {
+                // The handle and the song stay put while the rows scroll, so there is always
+                // something to pull the menu down by.
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Card(
                         modifier =
@@ -1929,70 +2089,19 @@ fun NowPlayingBottomSheet(
                         shape = RoundedCornerShape(50),
                     ) {}
                     Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val thumb = uiState.songUIState.thumbnails
-                        AsyncImage(
-                            model =
-                                ImageRequest
-                                    .Builder(LocalPlatformContext.current)
-                                    .data(thumb)
-                                    .diskCachePolicy(CachePolicy.ENABLED)
-                                    .diskCacheKey(thumb)
-                                    .crossfade(550)
-                                    .build(),
-                            placeholder = rememberHolderPainter(),
-                            error = rememberHolderPainter(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier =
-                                Modifier
-                                    .align(Alignment.CenterVertically)
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(6.dp)),
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(
-                                text = uiState.songUIState.title,
-                                style = typo().labelSmall,
-                                // typo() bakes a colour into the style, computed from the app's own
-                                // scheme — on this always-dark sheet that reads as washed out next
-                                // to the ActionButton rows below, which take their colour from here.
-                                color = rememberSurfaceDarkColors().content,
-                                maxLines = 1,
-                                modifier =
-                                    Modifier
-                                        .wrapContentHeight(Alignment.CenterVertically)
-                                        .titleMarquee(animationMode = MarqueeAnimationMode.Immediately)
-                                        .focusable(),
-                            )
-                            Text(
-                                text =
+                    SheetItemHeader(
+                        thumbnail = uiState.songUIState.thumbnails,
+                        title = uiState.songUIState.title,
+                        subtitle =
                                     uiState.songUIState.listArtists
                                         .toListName()
                                         .connectArtists(),
-                                style = typo().bodySmall,
-                                color = rememberSurfaceDarkColors().subtitle,
-                                maxLines = 1,
-                                modifier =
-                                    Modifier
-                                        .wrapContentHeight(Alignment.CenterVertically)
-                                        .titleMarquee(animationMode = MarqueeAnimationMode.Immediately)
-                                        .focusable(),
                             )
-                        }
-                    }
-                    HorizontalDivider(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                        thickness = 1.dp,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
+                }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                ) {
                     if (queuePosition != null) {
                         QueueItemActions(position = queuePosition, onDone = hideModalBottomSheet)
                     }
@@ -2028,6 +2137,16 @@ fun NowPlayingBottomSheet(
                             }
                         }
                     }
+                    // No lyrics are fetched for a live broadcast, so there is nothing to pick for one.
+                    if (onFindLyrics != null && !uiState.songUIState.isLive) {
+                        ActionButton(
+                            icon = SimpIcons.Search,
+                            text = Res.string.find_other_lyrics,
+                        ) {
+                            hideModalBottomSheet()
+                            onFindLyrics()
+                        }
+                    }
                     // Fork: 2.5.0's paste box for timed LRC, saved as this song's own lyrics (see saveUserLyrics).
                     if (onAddLyrics != null) {
                         ActionButton(
@@ -2055,15 +2174,16 @@ fun NowPlayingBottomSheet(
                         },
                     )
                     if (youTubeDislike != null) {
+                        val disliked = youTubeDislike == YouTubeDislikeState.DISLIKED
                         ActionButton(
-                            icon = SimpIcons.ThumbDownOutline,
+                            icon = if (disliked) SimpIcons.ThumbDown else SimpIcons.ThumbDownOutline,
                             text =
                                 when (youTubeDislike) {
                                     YouTubeDislikeState.DISLIKE -> Res.string.dislike_on_youtube
                                     YouTubeDislikeState.DISLIKING -> Res.string.disliking
-                                    YouTubeDislikeState.DISLIKED -> Res.string.disliked
+                                    YouTubeDislikeState.DISLIKED -> Res.string.remove_dislike
                                 },
-                            enable = youTubeDislike == YouTubeDislikeState.DISLIKE,
+                            enable = youTubeDislike != YouTubeDislikeState.DISLIKING,
                         ) {
                             onYouTubeDislike(uiState.songUIState.videoId)
                         }
@@ -2179,21 +2299,34 @@ fun NowPlayingBottomSheet(
                         )
                         hideModalBottomSheet()
                     }
+                    if (onDeleteLyrics != null) {
+                        ActionButton(
+                            icon = SimpIcons.Delete,
+                            text = Res.string.delete_lyrics,
+                        ) {
+                            pendingDeleteLyrics = onDeleteLyrics
+                        }
+                    }
                     Crossfade(targetState = setSleepTimerEnable) {
                         val sleepTimerState = uiState.sleepTimer
                         if (it) {
-                            // timeRemaining > 0 → countdown mode, -1 → end-of-song mode, 0 → off
-                            val isEndOfSong = sleepTimerState.timeRemaining == -1
-                            val isRunning = sleepTimerState.timeRemaining > 0 || isEndOfSong
+                            val isRunning =
+                                sleepTimerState.timeRemaining > 0 || sleepTimerState.songsLeft > 0 || sleepTimerState.atQueueEnd
                             Crossfade(targetState = isRunning) { running ->
                                 if (running) {
                                     ActionButton(
                                         icon = SimpIcons.AccessAlarm,
                                         textString =
-                                            if (isEndOfSong) {
-                                                stringResource(Res.string.sleep_timer_end_of_song)
-                                            } else {
-                                                stringResource(Res.string.sleep_timer, sleepTimerState.timeRemaining.toString())
+                                            when {
+                                                sleepTimerState.atQueueEnd -> stringResource(Res.string.sleep_timer_end_of_queue)
+                                                sleepTimerState.songsLeft == 1 -> stringResource(Res.string.sleep_timer_end_of_song)
+                                                sleepTimerState.songsLeft > 1 ->
+                                                    pluralStringResource(
+                                                        Res.plurals.sleep_timer_songs_left,
+                                                        sleepTimerState.songsLeft,
+                                                        sleepTimerState.songsLeft,
+                                                    )
+                                                else -> stringResource(Res.string.sleep_timer, sleepTimerState.timeRemaining.toString())
                                             },
                                         text = null,
                                         textColor = seed,
@@ -2229,15 +2362,45 @@ fun NowPlayingBottomSheet(
                         }
                     }
                     ActionButton(
+                        icon = SimpIcons.Block,
+                        text = Res.string.block_song_or_artist,
+                    ) {
+                        block = true
+                    }
+                    ActionButton(
                         icon = SimpIcons.Share,
                         text = Res.string.share,
                     ) {
                         viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Share)
                     }
+                    ActionButton(
+                        icon = SimpIcons.Photo,
+                        text = Res.string.share_as_image,
+                    ) {
+                        shareImage = true
+                    }
                     EndOfModalBottomSheet()
                 }
             }
         }
+    }
+
+    // Declared after the menu so it attaches last and stays on top, even when both re-enter
+    // composition in one pass (a rotation). Closing it closes the menu too.
+    if (shareImage) {
+        val song = uiState.songUIState
+        ShareItemSheet(
+            item =
+                ShareCardItem(
+                    title = song.title,
+                    subtitle = song.listArtists.joinToString(", ") { it.name },
+                    artworkUrl = song.thumbnails,
+                ),
+            onDismiss = {
+                shareImage = false
+                hideModalBottomSheet()
+            },
+        )
     }
 }
 
@@ -2271,6 +2434,244 @@ fun AddToQueueBlock?.addToQueueLabel(): StringResource {
         AddToQueueBlock.RADIO -> Res.string.add_to_queue_disabled_radio
         AddToQueueBlock.ENDLESS_QUEUE -> Res.string.add_to_queue_disabled_endless
     }
+}
+
+/**
+ * The shell every floating action sheet sits on.
+ *
+ * With liquid glass on it follows Apple's sheet: a partial-height one is "inset by default with a
+ * Liquid Glass background", its corners nesting in the curved corners of the display, and "when
+ * transitioning to a full height sheet, the glass background gradually transitions, becoming opaque
+ * and anchoring to the edge of the screen" (WWDC25, Build a SwiftUI app with the new design). The
+ * glass itself is iOS 27's (WWDC26): it diffuses busy content
+ * more, has a darkened edge and a brighter rim. The scrim behind the sheet stays, as Apple pairs
+ * glass with a dimming layer for a modal task. With glass off, or where no screen provides
+ * [LocalAppBackdrop], it is the flat card the sheet always had. Full-screen sheets (Info, Queue)
+ * do not use it.
+ *
+ * Its content runs in [SheetTheme], so a sheet follows the app theme even over a forced-dark screen.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SheetSurface(
+    // Only for a sheet that fills the window and can rest half open (Comments, Add lyrics): its
+    // offset tells half open, where it stays glass, from fully open.
+    sheetState: SheetState? = null,
+    // The sizing the sheet's card had before; the glass adds its inset outside it.
+    modifier: Modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+    // Unspecified: the sheet colour of the app theme, resolved inside SheetTheme.
+    containerColor: Color = Color.Unspecified,
+    // The card's shape with glass off; the glass shape follows the display instead.
+    flatShape: Shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) = SheetTheme {
+    val color = containerColor.takeOrElse { rememberSurfaceDarkColors().container }
+    val backdrop = LocalAppBackdrop.current
+    if (!LocalLiquidGlassEnabled.current || backdrop == null) {
+        Card(
+            modifier = modifier,
+            shape = flatShape,
+            colors = CardDefaults.cardColors().copy(containerColor = color),
+            content = content,
+        )
+        return@SheetTheme
+    }
+    // The glass is tinted like the sheet's colours: white over a light theme, black over a dark one.
+    val darkGlass = LocalIsDarkTheme.current
+    // A light sheet over a forced-dark screen samples a near-black page; at the usual tint it came out
+    // mid grey (#726d6e, secondary text at 1.8:1). This tint lifts it to #c6c4c4 (5.4:1).
+    val lightOverDark = !darkGlass && LocalSheetOverDarkScreen.current
+    // What sits behind the sheet on screen is the page under the sheet's dimming layer, so the glass
+    // samples that: the recorded page with the same scrim drawn over it. Sampling the bare page made
+    // the sheet glow brighter than everything around it.
+    val dimmedBackdrop =
+        rememberDrawnBackdrop(backdrop) { drawPage ->
+            drawPage()
+            drawRect(SheetScrim)
+        }
+    // 0 while the sheet floats, 1 once it fills the window, judged by the sheet's own measured height
+    // against the app window's.
+    val density = LocalDensity.current
+    val statusBarPx = WindowInsets.statusBars.getTop(density)
+    val rampPx = with(density) { SheetFullHeightRamp.toPx() }
+    val windowHeightPx = LocalAppWindowHeight.current.takeIf { it > 0 } ?: LocalWindowInfo.current.containerSize.height
+    var cardHeightPx by remember { mutableIntStateOf(0) }
+    val fullHeight by remember(sheetState, statusBarPx, rampPx, windowHeightPx) {
+        derivedStateOf {
+            if (cardHeightPx == 0) return@derivedStateOf 0f
+            val byHeight = (1f - ((windowHeightPx - statusBarPx) - cardHeightPx) / rampPx).coerceIn(0f, 1f)
+            if (sheetState == null) return@derivedStateOf byHeight
+            val top = runCatching { sheetState.requireOffset() }.getOrNull() ?: return@derivedStateOf 0f
+            minOf(byHeight, (1f - (top - statusBarPx) / rampPx).coerceIn(0f, 1f))
+        }
+    }
+    // Concentric with the screen: the display's corner minus the inset, so both corners share a centre.
+    // A display whose corner is under the inset (Galaxy S24 Ultra) gets square sheet corners, never
+    // negative ones, which RoundedCornerShape rejects with an exception (#2990).
+    // iOS uses one corner for all four instead, see iosSheetCorner.
+    val displayCorner = rememberDisplayCornerRadius()
+    val radius =
+        if (getPlatform() == Platform.iOS) {
+            iosSheetCorner(displayCorner)
+        } else {
+            ((displayCorner ?: SheetFallbackDisplayCorner) - SheetInset).coerceAtLeast(0.dp)
+        }
+    val inset = lerp(SheetInset, 0.dp, fullHeight)
+    val bottomRadius = lerp(radius, 0.dp, fullHeight)
+    val shape =
+        RoundedCornerShape(
+            topStart = radius,
+            topEnd = radius,
+            bottomStart = bottomRadius,
+            bottomEnd = bottomRadius,
+        )
+    Card(
+        modifier =
+            Modifier
+                .padding(start = inset, end = inset, bottom = inset)
+                .then(modifier)
+                // Measured inside the inset, so the reading does not move as the inset does.
+                .onSizeChanged { cardHeightPx = it.height }
+                .drawInteractiveGlass(
+                    isDark = darkGlass,
+                    backdrop = dimmedBackdrop,
+                    layer = null,
+                    luminance = { 0.5f },
+                    shape = shape,
+                    interaction = null,
+                    highlight = Highlight(width = 1.dp),
+                    blurScale = 3f,
+                    minScrim = if (lightOverDark) SheetLightOverDarkTint else 0.3f,
+                    maxScrim = if (lightOverDark) SheetLightOverDarkTint else 0.5f,
+                    lensHeight = 12.dp,
+                    lensAmount = 24.dp,
+                    innerShadow =
+                        InnerShadow(
+                            radius = 12.dp,
+                            offset = DpOffset.Zero,
+                            color = Color.Black.copy(alpha = if (darkGlass) 0.35f else 0.12f),
+                        ),
+                ),
+        shape = shape,
+        // The sheet's own colour fades in over the glass as it fills the window.
+        colors = CardDefaults.cardColors().copy(containerColor = color.copy(alpha = fullHeight)),
+        content = content,
+    )
+}
+
+/**
+ * The song menu lists a dozen rows and filled a small iPhone to the status bar, which left nowhere to
+ * start a swipe down. It stops at this share of the window there and its rows scroll. A window too
+ * short to give the rows room (a phone on its side) is left alone, as is every other platform.
+ */
+@Composable
+private fun menuSheetMaxHeight(): Dp {
+    val windowPx = LocalAppWindowHeight.current.takeIf { it > 0 } ?: LocalWindowInfo.current.containerSize.height
+    val window = with(LocalDensity.current) { windowPx.toDp() }
+    return if (getPlatform() == Platform.iOS && window >= 600.dp) window * MENU_SHEET_SHARE else Dp.Unspecified
+}
+
+private const val MENU_SHEET_SHARE = 0.7f
+
+private val SheetInset = 8.dp
+
+// The dimming every action sheet draws behind itself (their scrimColor).
+private val SheetScrim = Color.Black.copy(alpha = .5f)
+private val SheetFallbackDisplayCorner = 40.dp
+private val SheetIosMinCorner = 28.dp
+private val SheetIosCornerMargin = 4.dp
+private val SheetFullHeightRamp = 56.dp
+private const val SheetLightOverDarkTint = 0.75f
+
+/**
+ * iOS: one radius for all four corners. Concentric corners (display − inset, 54pt on a 62pt iPhone 16
+ * Pro) looked far too round, and the 32pt fallback let the screen's own rounded corner hide the bottom
+ * corners, which a screenshot never shows since it keeps every pixel. This takes the smallest radius
+ * whose corner the screen leaves fully visible at [SheetInset] from the edges, for a screen corner R:
+ * (√2·(R − inset) − R) / (√2 − 1), the point where the sheet's corner arc touches the screen's along the
+ * diagonal (within 0.3pt of iOS's continuous corner curve on every iPhone corner, 39 to 62pt), plus a
+ * margin, and never under [SheetIosMinCorner]. A square screen (iPhone SE) or an unreadable corner
+ * gets the minimum, and the result is never negative (#2990).
+ */
+private fun iosSheetCorner(displayCorner: Dp?): Dp {
+    val screen = displayCorner?.value ?: 0f
+    val inset = SheetInset.value
+    val root2 = sqrt(2f)
+    val unclipped = (root2 * (screen - inset) - screen) / (root2 - 1f)
+    return maxOf(SheetIosMinCorner, (unclipped + SheetIosCornerMargin.value).dp)
+}
+
+/**
+ * The top of a sheet that acts on one item — artwork, title and a subtitle line — and the divider
+ * under it. Every sheet that names its item uses this, so they all read the same.
+ */
+@Composable
+fun SheetItemHeader(
+    thumbnail: String?,
+    title: String,
+    subtitle: String?,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 24.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model =
+                ImageRequest
+                    .Builder(LocalPlatformContext.current)
+                    .data(thumbnail)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .diskCacheKey(thumbnail)
+                    .crossfade(550)
+                    .build(),
+            placeholder = rememberHolderPainter(),
+            error = rememberHolderPainter(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier =
+                Modifier
+                    .align(Alignment.CenterVertically)
+                    // 40dp from a 24dp edge centres the artwork on the rows' icon column (20 + 12 + 12),
+                    // and the 14dp gap starts the text at 78dp, where every ActionButton label starts.
+                    .size(40.dp)
+                    .clip(ArtworkShape),
+        )
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                text = title,
+                // One step above the rows' titleSmall, so the header does not read as another row.
+                style = typo().labelSmall,
+                // typo() bakes a colour into the style, computed from the app's own scheme — on these
+                // always-dark sheets that reads as washed out next to the ActionButton rows below,
+                // which take their colour from here.
+                color = rememberSurfaceDarkColors().content,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = typo().bodySmall,
+                    color = rememberSurfaceDarkColors().subtitle,
+                    maxLines = 1,
+                    modifier =
+                        Modifier
+                            .wrapContentHeight(Alignment.CenterVertically)
+                            .titleMarquee(animationMode = MarqueeAnimationMode.Immediately)
+                            .focusable(),
+                )
+            }
+        }
+    }
+    HorizontalDivider(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        thickness = 1.dp,
+    )
+    Spacer(modifier = Modifier.height(2.dp))
 }
 
 @Composable
@@ -2314,7 +2715,7 @@ fun ActionButton(
             )
             Text(
                 text = if (text != null) stringResource(text) else textString ?: "",
-                style = typo().labelSmall,
+                style = typo().titleSmall,
                 color = if (enable) textColor ?: c.content else c.disabled,
                 modifier =
                     Modifier
@@ -2368,7 +2769,7 @@ fun CheckBoxActionButton(
                     } else {
                         stringResource(Res.string.like)
                     },
-                style = typo().labelSmall,
+                style = typo().titleSmall,
                 // Matches [ActionButton], which this sits directly above in every sheet that uses
                 // both — without it the label alone falls back to the colour typo() carries.
                 color = rememberSurfaceDarkColors().content,
@@ -2443,11 +2844,7 @@ fun PlaybackSpeedPitchBottomSheet(
         scrimColor = Color.Black.copy(alpha = .5f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
-        ) {
+        SheetSurface {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -2486,7 +2883,7 @@ fun PlaybackSpeedPitchBottomSheet(
                         )
                     }
                     Text(
-                        text = "x${String.format("%.1f", playbackSpeed)}",
+                        text = "x${com.maxrave.simpmusic.extension.formatPlaybackSpeed(playbackSpeed)}",
                         style = typo().titleMedium,
                         color = rememberSurfaceDarkColors().subtitle,
                         modifier = Modifier.widthIn(min = 60.dp),
@@ -2565,23 +2962,74 @@ fun PlaybackSpeedPitchBottomSheet(
     }
 }
 
+/** One option beside the minute presets. [note] says why a disabled one cannot be picked. */
+@Composable
+private fun RowScope.SleepOptionButton(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    note: String? = null,
+) {
+    val colors = rememberSurfaceDarkColors()
+    val color =
+        when {
+            !enabled -> colors.disabled
+            selected -> seed
+            else -> colors.subtitle
+        }
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.weight(1f).fillMaxHeight(),
+        shape = RoundedCornerShape(12.dp),
+        colors =
+            ButtonDefaults.outlinedButtonColors(
+                containerColor = if (selected) seed.copy(alpha = 0.15f) else Color.Transparent,
+            ),
+        border =
+            BorderStroke(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) seed else colors.disabled,
+            ),
+        contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = text,
+                style = typo().bodySmall,
+                color = color,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            )
+            if (note != null) {
+                Text(text = note, style = typo().bodySmall, color = color)
+            }
+        }
+    }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // REDESIGNED SleepTimerBottomSheet
-// Quick presets (5, 10, 15, 30, 45 min, 1 hour) + End of Song + Custom input
-// Passes END_OF_SONG_SENTINEL (Int.MAX_VALUE) for "End of Song" option.
+// Quick presets (5, 10, 15, 30, 45 min, 1 hour) + End of song / End of queue + Songs / Custom input
 // ─────────────────────────────────────────────────────────────────────────────
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SleepTimerBottomSheet(
     onDismiss: () -> Unit,
-    onSetTimer: (minutes: Int) -> Unit,
+    mediaPlayerHandler: MediaPlayerHandler = koinInject(),
+    onSetTimer: (SleepTimerChoice) -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val modelBottomSheetState =
         rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    // -1 = nothing selected, Int.MAX_VALUE = End of Song, else = minutes
+    // -1 = nothing selected, one of the *_PRESET values, else = minutes
     var selectedPreset by rememberSaveable { mutableIntStateOf(-1) }
+    var songCount by rememberSaveable { mutableIntStateOf(3) }
+    val queueData by mediaPlayerHandler.queueData.collectAsState()
+    // A radio or mix is extended without end, so there is no end of queue to wait for.
+    val queueNeverEnds = queueData?.data?.playlistId?.isEndlessQueueId() == true
+    val isAlbumQueue = queueData?.data?.playlistType == PlaylistType.ALBUM
     var showCustomInput by rememberSaveable { mutableStateOf(false) }
     var customMinutes by rememberSaveable { mutableStateOf("") }
 
@@ -2603,7 +3051,6 @@ fun SleepTimerBottomSheet(
     // Whether the Set button should be enabled
     val isSetEnabled =
         when {
-            selectedPreset == END_OF_SONG_SENTINEL -> true
             selectedPreset > 0 && !showCustomInput -> true
             showCustomInput && (customMinutes.toIntOrNull() ?: 0) > 0 -> true
             else -> false
@@ -2618,14 +3065,12 @@ fun SleepTimerBottomSheet(
         scrimColor = Color.Black.copy(alpha = .5f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
+        SheetSurface(
+            flatShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             ) {
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -2699,65 +3144,84 @@ fun SleepTimerBottomSheet(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                // ── End of Song + Custom row ─────────────────────────────
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // End of Song
-                    val isEndSelected = selectedPreset == END_OF_SONG_SENTINEL && !showCustomInput
-                    OutlinedButton(
-                        onClick = {
-                            selectedPreset = END_OF_SONG_SENTINEL
+                // ── End of song / End of queue, then Songs / Custom ───────
+                val pick: (Int) -> Unit = {
+                    selectedPreset = it
                             showCustomInput = false
                             customMinutes = ""
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors =
-                            ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (isEndSelected) seed.copy(alpha = 0.15f) else Color.Transparent,
-                            ),
-                        border =
-                            BorderStroke(
-                                width = if (isEndSelected) 1.5.dp else 1.dp,
-                                color = if (isEndSelected) seed else rememberSurfaceDarkColors().disabled,
-                            ),
-                        contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
+                    SleepOptionButton(
                             text = "End of song",
-                            style = typo().bodySmall,
-                            color = if (isEndSelected) seed else rememberSurfaceDarkColors().subtitle,
-                            fontWeight = if (isEndSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        selected = selectedPreset == END_OF_SONG_PRESET,
+                        onClick = { pick(END_OF_SONG_PRESET) },
+                    )
+                    SleepOptionButton(
+                        text = stringResource(if (isAlbumQueue) Res.string.sleep_end_of_album else Res.string.sleep_end_of_queue),
+                        note = if (queueNeverEnds) stringResource(Res.string.sleep_radio_never_ends) else null,
+                        selected = selectedPreset == END_OF_QUEUE_PRESET,
+                        enabled = !queueNeverEnds,
+                        onClick = { pick(END_OF_QUEUE_PRESET) },
                         )
                     }
-
-                    // Custom
-                    val isCustomSelected = showCustomInput
-                    OutlinedButton(
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SleepOptionButton(
+                        text = stringResource(Res.string.songs),
+                        selected = selectedPreset == SONGS_PRESET,
+                        onClick = { pick(SONGS_PRESET) },
+                    )
+                    SleepOptionButton(
+                        text = "Custom",
+                        selected = showCustomInput,
                         onClick = {
                             showCustomInput = true
                             selectedPreset = -1
                         },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors =
-                            ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (isCustomSelected) seed.copy(alpha = 0.15f) else Color.Transparent,
-                            ),
-                        border =
-                            BorderStroke(
-                                width = if (isCustomSelected) 1.5.dp else 1.dp,
-                                color = if (isCustomSelected) seed else rememberSurfaceDarkColors().disabled,
-                            ),
-                        contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
+                    )
+                }
+
+                // ── Number of songs (animated expand) ────────────────────
+                AnimatedVisibility(visible = selectedPreset == SONGS_PRESET) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            FilledTonalIconButton(
+                                onClick = { songCount-- },
+                                enabled = songCount > MIN_SLEEP_SONGS,
+                            ) {
+                                Icon(imageVector = SimpIcons.Remove, contentDescription = null)
+                            }
                         Text(
-                            text = "Custom",
+                                text = pluralStringResource(Res.plurals.liked_songs_count, songCount, songCount),
+                                style = typo().titleMedium,
+                                color = rememberSurfaceDarkColors().content,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.widthIn(min = 92.dp),
+                            )
+                            FilledTonalIconButton(
+                                onClick = { songCount++ },
+                                enabled = songCount < MAX_SLEEP_SONGS,
+                            ) {
+                                Icon(imageVector = SimpIcons.Add, contentDescription = null)
+                            }
+                        }
+                        Text(
+                            text = stringResource(Res.string.sleep_songs_hint),
                             style = typo().bodySmall,
-                            color = if (isCustomSelected) seed else rememberSurfaceDarkColors().subtitle,
-                            fontWeight = if (isCustomSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = rememberSurfaceDarkColors().subtitle,
+                            modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                 }
@@ -2799,18 +3263,17 @@ fun SleepTimerBottomSheet(
                 // ── Set button ───────────────────────────────────────────
                 Button(
                     onClick = {
+                        val choice =
                         when {
-                            selectedPreset == END_OF_SONG_SENTINEL -> {
-                                onSetTimer(END_OF_SONG_SENTINEL)
-                                coroutineScope.launch {
-                                    modelBottomSheetState.hide()
-                                    onDismiss()
+                                showCustomInput -> customMinutes.toIntOrNull()?.takeIf { it > 0 }?.let { SleepTimerChoice.Minutes(it) }
+                                selectedPreset == END_OF_SONG_PRESET -> SleepTimerChoice.Songs(1)
+                                selectedPreset == END_OF_QUEUE_PRESET -> SleepTimerChoice.EndOfQueue
+                                selectedPreset == SONGS_PRESET -> SleepTimerChoice.Songs(songCount)
+                                selectedPreset > 0 -> SleepTimerChoice.Minutes(selectedPreset)
+                                else -> null
                                 }
-                            }
-                            showCustomInput -> {
-                                val mins = customMinutes.toIntOrNull() ?: 0
-                                if (mins > 0) {
-                                    onSetTimer(mins)
+                        if (choice != null) {
+                            onSetTimer(choice)
                                     coroutineScope.launch {
                                         modelBottomSheetState.hide()
                                         onDismiss()
@@ -2821,21 +3284,6 @@ fun SleepTimerBottomSheet(
                                         ToastGravity.Bottom,
                                     )
                                 }
-                            }
-                            selectedPreset > 0 -> {
-                                onSetTimer(selectedPreset)
-                                coroutineScope.launch {
-                                    modelBottomSheetState.hide()
-                                    onDismiss()
-                                }
-                            }
-                            else -> {
-                                showToast(
-                                    runBlocking { getString(Res.string.sleep_timer_set_error) },
-                                    ToastGravity.Bottom,
-                                )
-                            }
-                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
@@ -2892,14 +3340,13 @@ fun AddToPlaylistModalBottomSheet(
             scrimColor = Color.Black.copy(alpha = .5f),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            Card(
+            SheetSurface(
                 modifier =
                     Modifier
                         .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
                         .fillMaxWidth()
                         .wrapContentHeight(),
-                shape = BottomSheetDefaults.ExpandedShape,
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
+                flatShape = BottomSheetDefaults.ExpandedShape,
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -3145,11 +3592,7 @@ fun ArtistModalBottomSheet(
             scrimColor = Color.Black.copy(alpha = .5f),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
-            ) {
+            SheetSurface {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(modifier = Modifier.height(5.dp))
                     Card(
@@ -3200,12 +3643,19 @@ fun PlaylistBottomSheet(
     onDismiss: () -> Unit,
     playlistId: String,
     playlistName: String,
-    isYourYouTubePlaylist: Boolean,
+    isYourYouTubePlaylist: Boolean = false,
     onEditTitle: (newTitle: String) -> Unit = {},
-    onSaveToLocal: () -> Unit,
+    onSaveToLocal: () -> Unit = {},
     onAddToQueue: (() -> Unit)? = null,
+    // Opened from outside the playlist page (a Home card, a list row): the row to show and save.
+    // Null on the page itself, which has its own header and heart.
+    saveAs: PlaylistEntity? = null,
+    // What "Share as image" draws; the row is shown only when the caller has it.
+    shareCard: ShareCardItem? = null,
     localPlaylistRepository: LocalPlaylistRepository = koinInject(),
+    playlistRepository: PlaylistRepository = koinInject(),
 ) {
+    var shareImage by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     var isSavedToLocal by remember { mutableStateOf(false) }
     val modelBottomSheetState =
@@ -3238,11 +3688,7 @@ fun PlaylistBottomSheet(
             scrimColor = Color.Black.copy(alpha = .5f),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
-            ) {
+            SheetSurface {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(modifier = Modifier.height(5.dp))
                     Card(
@@ -3294,11 +3740,7 @@ fun PlaylistBottomSheet(
         scrimColor = Color.Black.copy(alpha = .5f),
         contentWindowInsets = { WindowInsets(0) },
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
-        ) {
+        SheetSurface {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(modifier = Modifier.height(5.dp))
                 Card(
@@ -3307,6 +3749,27 @@ fun PlaylistBottomSheet(
                     shape = RoundedCornerShape(50),
                 ) {}
                 Spacer(modifier = Modifier.height(5.dp))
+                if (saveAs != null) {
+                    // Opened away from the page, so the sheet names what it acts on.
+                    SheetItemHeader(thumbnail = saveAs.thumbnails, title = saveAs.title, subtitle = saveAs.author)
+                    // The song sheet's own Like row, writing the playlist heart: the same `playlist` row
+                    // and liked flag, so it lists in Favorite Playlists and rides Library sync like a
+                    // heart tapped on the page. Drawn once the stored state is read, because the row
+                    // keeps the first value it is given.
+                    val liked by remember(saveAs.id) {
+                        playlistRepository.getPlaylist(saveAs.id).map { it?.liked == true }
+                    }.collectAsState(null)
+                    liked?.let { initial ->
+                        CheckBoxActionButton(defaultChecked = initial, isHeartIcon = true) { checked ->
+                            // The sheet stays open, so the write finishes in this scope. IGNORE: a row
+                            // the page already wrote keeps everything it holds.
+                            coroutineScope.launch {
+                                playlistRepository.insertPlaylist(saveAs)
+                                playlistRepository.updatePlaylistLiked(saveAs.id, if (checked) 1 else 0)
+                            }
+                        }
+                    }
+                }
                 if (onAddToQueue != null) {
                     val addToQueueBlock = rememberAddToQueueBlock()
                     ActionButton(
@@ -3346,9 +3809,25 @@ fun PlaylistBottomSheet(
                     val url = "https://music.youtube.com/playlist?list=${playlistId.replaceFirst("VL", "")}"
                     shareUrl(shareTitle, url)
                 }
+                if (shareCard != null) {
+                    ActionButton(icon = SimpIcons.Photo, text = Res.string.share_as_image) {
+                        shareImage = true
+                    }
+                }
                 EndOfModalBottomSheet()
             }
         }
+    }
+
+    // After the menu, so it attaches last and stays on top. Closing it closes the menu too.
+    if (shareImage && shareCard != null) {
+        ShareItemSheet(
+            item = shareCard,
+            onDismiss = {
+                shareImage = false
+                hideModalBottomSheet()
+            },
+        )
     }
 }
 
@@ -3368,9 +3847,12 @@ fun LocalPlaylistBottomSheet(
     /** Where the playlist was imported from: adds "Re-sync from …" for a service that can be. */
     importedFrom: ImportService? = null,
     onResync: () -> Unit = {},
+    // What "Share as image" draws. Needs no YouTube link, so it works before the playlist is synced.
+    shareCard: ShareCardItem? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
     var showEditTitle by remember { mutableStateOf(false) }
+    var shareImage by remember { mutableStateOf(false) }
     val modelBottomSheetState =
         rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val hideModalBottomSheet: () -> Unit =
@@ -3390,6 +3872,7 @@ fun LocalPlaylistBottomSheet(
             }
         }
     imageAwaitingCrop?.let { bytes ->
+        SheetTheme {
         ImageCropperDialog(
             imageBytes = bytes,
             titleText = stringResource(Res.string.crop_cover),
@@ -3413,6 +3896,7 @@ fun LocalPlaylistBottomSheet(
             },
         )
     }
+    }
     if (showEditTitle) {
         var newTitle by remember { mutableStateOf(title) }
         val showEditTitleSheetState =
@@ -3433,11 +3917,7 @@ fun LocalPlaylistBottomSheet(
             scrimColor = Color.Black.copy(alpha = .5f),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
-            ) {
+            SheetSurface {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(modifier = Modifier.height(5.dp))
                     Card(
@@ -3483,11 +3963,7 @@ fun LocalPlaylistBottomSheet(
             scrimColor = Color.Black.copy(alpha = .5f),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
-            ) {
+            SheetSurface {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(modifier = Modifier.height(5.dp))
                     Card(
@@ -3558,10 +4034,26 @@ fun LocalPlaylistBottomSheet(
                         val url = "https://music.youtube.com/playlist?list=${ytPlaylistId?.replaceFirst("VL", "")}"
                         shareUrl(shareTitle, url)
                     }
+                    if (shareCard != null) {
+                        ActionButton(icon = SimpIcons.Photo, text = Res.string.share_as_image) {
+                            shareImage = true
+                        }
+                    }
                     EndOfModalBottomSheet()
                 }
             }
         }
+    }
+
+    // After the menu, so it attaches last and stays on top. Closing it closes the menu too.
+    if (shareImage && shareCard != null) {
+        ShareItemSheet(
+            item = shareCard,
+            onDismiss = {
+                shareImage = false
+                hideModalBottomSheet()
+            },
+        )
     }
 }
 
@@ -3593,11 +4085,7 @@ fun SortPlaylistBottomSheet(
         scrimColor = Color.Black.copy(alpha = .5f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
-        ) {
+        SheetSurface {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(modifier = Modifier.height(5.dp))
                 Card(
@@ -3674,11 +4162,7 @@ fun DevLogInBottomSheet(
         scrimColor = Color.Black.copy(alpha = .5f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
-        ) {
+        SheetSurface {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(modifier = Modifier.height(5.dp))
                 Card(
@@ -3738,11 +4222,7 @@ fun DevCookieLogInBottomSheet(
         scrimColor = Color.Black.copy(alpha = .5f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-            shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-            colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
-        ) {
+        SheetSurface {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(modifier = Modifier.height(5.dp))
                 Card(
@@ -3826,6 +4306,7 @@ private fun LyricsProvider.sourceKey(): String? =
         LyricsProvider.KUGOU -> DataStoreManager.KUGOU
         LyricsProvider.MEGALOBIZ -> DataStoreManager.MEGALOBIZ
         LyricsProvider.YOUTUBE_MUSIC -> DataStoreManager.YOUTUBE_MUSIC
+        LyricsProvider.NETEASE -> LyricsSource.NETEASE.id
         LyricsProvider.SPOTIFY, LyricsProvider.AI, LyricsProvider.OFFLINE, LyricsProvider.CUSTOM, LyricsProvider.COMMUNITY -> null
     }
 
@@ -3841,6 +4322,7 @@ private fun shownSourceName(provider: LyricsProvider): String =
         LyricsProvider.MEGALOBIZ -> stringResource(Res.string.megalobiz)
         LyricsProvider.YOUTUBE_MUSIC -> stringResource(Res.string.youtube_music_lyrics)
         LyricsProvider.SPOTIFY -> stringResource(Res.string.spotify)
+        LyricsProvider.NETEASE -> stringResource(Res.string.netease)
         LyricsProvider.OFFLINE -> stringResource(Res.string.lyrics_source_saved)
         LyricsProvider.CUSTOM -> stringResource(Res.string.lyrics_provider_custom)
         LyricsProvider.COMMUNITY -> stringResource(Res.string.lyrics_provider_community)

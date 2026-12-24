@@ -41,6 +41,7 @@ import com.maxrave.simpmusic.ui.theme.typo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 import multiplatform.network.cmptoast.ToastGravity
 import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.painterResource
@@ -95,13 +96,13 @@ fun DonatePrompt(
         // The owner's own build, with the personal tools shown, is never asked.
         if (dataStore.getString(PERSONAL_TOOLS_KEY).first() == DataStoreManager.TRUE) return@LaunchedEffect
         val nextAt = dataStore.getString(KEY_NEXT_PROMPT_AT).first()?.toLongOrNull()
-        due = nextAt == null || System.currentTimeMillis() >= nextAt
+        due = nextAt == null || Clock.System.now().toEpochMilliseconds() >= nextAt
     }
     LaunchedEffect(blocked, due) {
         if (blocked || !due) return@LaunchedEffect
         delay(CLEAR_MS)
         if (!started) {
-            dataStore.putString(KEY_NEXT_PROMPT_AT, (System.currentTimeMillis() + REPEAT_PROMPT_AFTER_MS).toString())
+            dataStore.putString(KEY_NEXT_PROMPT_AT, (Clock.System.now().toEpochMilliseconds() + REPEAT_PROMPT_AFTER_MS).toString())
             showPrompt = true
         }
         // Last: `due` keys this effect, so changing it any earlier would cancel the work above.

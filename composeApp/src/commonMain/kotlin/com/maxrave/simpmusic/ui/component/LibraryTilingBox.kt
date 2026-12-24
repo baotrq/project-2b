@@ -42,6 +42,7 @@ import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.taste.libraryCardColor
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
+import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -57,19 +58,24 @@ import simpmusic.composeapp.generated.resources.library_artist_count
 import simpmusic.composeapp.generated.resources.library_favorite_empty_hint
 import simpmusic.composeapp.generated.resources.liked_songs_count
 import simpmusic.composeapp.generated.resources.most_played
+import simpmusic.composeapp.generated.resources.replay_mix
+import simpmusic.composeapp.generated.resources.replay_mix_subtitle
 
 /**
- * The collections at the top of the Your library tab: Favorite as the wide card, then Followed,
- * Most played, Downloaded and Playlists (the local playlists) as a 2×2 grid. Each card fans out the artwork of its newest items; with
+ * The collections at the top of the Your library tab: Favorite as the wide card, Replay Mix as a
+ * second one under it while local tracking is on ([showReplayMix]), then Followed, Most played,
+ * Downloaded and Playlists (the local playlists) as a 2×2 grid. Each card fans out the artwork of its newest items; with
  * nothing in it yet the fan is a set of empty dashed sleeves, so a new user sees the same shapes
- * waiting to be filled rather than a blank card. [overview] and [playlists] are null until their first
- * read lands, and the cards then draw their titles alone.
+ * waiting to be filled rather than a blank card. [overview], [playlists] and [replayMix] are null until
+ * their first read lands, and the cards then draw their titles alone.
  */
 @Composable
 fun LibraryTilingBox(
     navController: NavController,
     overview: LibraryOverview?,
     playlists: LibraryCollectionPreview?,
+    replayMix: LibraryCollectionPreview? = null,
+    showReplayMix: Boolean = false,
     onOpenPlaylists: () -> Unit,
 ) {
     val container = libraryCardColor()
@@ -110,7 +116,28 @@ fun LibraryTilingBox(
         modifier = Modifier.fillMaxWidth().padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        FavoriteCard(overview?.favorite, container) { open(LibraryDynamicPlaylistType.Favorite) }
+        val favorite = overview?.favorite
+        WideCard(
+            title = Res.string.favorite,
+            subtitle =
+                favorite?.let {
+                    if (it.count == 0) {
+                        stringResource(Res.string.library_favorite_empty_hint)
+                    } else {
+                        pluralStringResource(Res.plurals.liked_songs_count, it.count, it.count)
+                    }
+                },
+            preview = favorite,
+            container = container,
+        ) { open(LibraryDynamicPlaylistType.Favorite) }
+        if (showReplayMix) {
+            WideCard(
+                title = Res.string.replay_mix,
+                subtitle = replayMix?.let { stringResource(Res.string.replay_mix_subtitle) },
+                preview = replayMix,
+                container = container,
+            ) { open(LibraryDynamicPlaylistType.ReplayMix) }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             followedCard(Modifier.weight(1f))
             mostPlayedCard(Modifier.weight(1f))
@@ -131,7 +158,9 @@ fun LibraryTilingBox(
 }
 
 @Composable
-private fun FavoriteCard(
+private fun WideCard(
+    title: StringResource,
+    subtitle: String?,
     preview: LibraryCollectionPreview?,
     container: Color,
     onClick: () -> Unit,
@@ -148,20 +177,15 @@ private fun FavoriteCard(
         ) {
             Column(Modifier.weight(1f).padding(end = 14.dp)) {
                 Text(
-                    text = stringResource(Res.string.favorite),
+                    text = stringResource(title),
                     style = typo().titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (preview != null) {
+                if (subtitle != null) {
                     Text(
-                        text =
-                            if (preview.count == 0) {
-                                stringResource(Res.string.library_favorite_empty_hint)
-                            } else {
-                                pluralStringResource(Res.plurals.liked_songs_count, preview.count, preview.count)
-                            },
+                        text = subtitle,
                         style = typo().bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp),
@@ -252,7 +276,7 @@ private fun SleeveFan(
 ) {
     Box(modifier, contentAlignment = Alignment.Center) {
         if (thumbnails == null) return@Box
-        val shape = if (round) CircleShape else RoundedCornerShape(8.dp)
+        val shape = if (round) CircleShape else ArtworkShape
         val covers = thumbnails.take(slots)
         val count = if (covers.isEmpty()) slots else covers.size
         for (i in 0 until count) {

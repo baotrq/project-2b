@@ -31,14 +31,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maxrave.domain.data.model.librarysync.LibrarySyncPairingState
-import com.maxrave.simpmusic.ui.component.QrCode
 import com.maxrave.domain.data.model.librarysync.LibrarySyncProblem
 import com.maxrave.domain.data.model.librarysync.SyncPeer
+import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.LibrarySyncHostRepository
 import com.maxrave.simpmusic.expect.openUrl
+import com.maxrave.simpmusic.ui.component.QrCodeImage
 import com.maxrave.simpmusic.ui.theme.AppTheme
+import com.maxrave.simpmusic.ui.theme.TextSize
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.LibrarySyncHostViewModel
+import com.maxrave.simpmusic.viewModel.SharedViewModel
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -98,7 +101,7 @@ actual fun LibrarySyncDialog(onDismiss: () -> Unit) {
                     }
 
                     is LibrarySyncPairingState.Waiting -> {
-                        QrCode(p.invite, Modifier.size(240.dp))
+                        QrCodeImage(p.invite, Modifier.size(240.dp))
                         Text(text = stringResource(Res.string.library_sync_desktop_instructions), style = typo().bodyMedium, textAlign = TextAlign.Center)
                         Text(text = stringResource(Res.string.login_sync_pick_address), style = typo().bodySmall, textAlign = TextAlign.Center)
                         Column(Modifier.fillMaxWidth()) {
@@ -249,12 +252,17 @@ private fun WindowsPublicBox(problem: LibrarySyncProblem?) {
  * whole window, since the phone sends them whenever its user asks.
  */
 @Composable
-fun LibrarySyncLoginPrompt() {
+fun LibrarySyncLoginPrompt(sharedViewModel: SharedViewModel) {
     val repository: LibrarySyncHostRepository = koinInject()
     val pending by repository.pendingLogins.collectAsStateWithLifecycle()
     val logins = pending ?: return
-    // Outside App(), so it brings a theme of its own: the app's default dark one.
-    AppTheme {
+    // Outside App(), so it applies the user's theme itself, read the way App() reads it.
+    val themeMode by sharedViewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
+    val textSize by sharedViewModel.getTextSize().collectAsStateWithLifecycle(TextSize.DEFAULT)
+    AppTheme(
+        themeMode = themeMode,
+        textSize = textSize,
+    ) {
         AlertDialog(
             onDismissRequest = {},
             title = { Text(text = stringResource(Res.string.library_sync_logins_title, logins.fromName), style = typo().titleSmall) },

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,7 +43,6 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.LocalDesktopShell
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.typo
-import java.text.Normalizer
 
 @Composable
 fun SettingItem(
@@ -54,6 +54,9 @@ fun SettingItem(
     switch: Pair<Boolean, ((Boolean) -> Unit)>? = null,
     otherView: @Composable (() -> Unit)? = null,
     icon: ImageVector? = null,
+    // One choice of a list shown on the page itself (Media quality): a radio at the end, picked with
+    // [onClick]. A choice may have no subtitle; only such rows drop the subtitle line.
+    selected: Boolean? = null,
 ) {
     // While Settings is searched, a row that answers nothing typed is not drawn at all; a group left
     // with no rows then folds itself away (SettingGroup).
@@ -124,25 +127,35 @@ fun SettingItem(
                     style = typo().labelMedium,
                     color = if (isEnable) MaterialTheme.colorScheme.onSurface else disabledContentColor,
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = subtitle,
-                    style = if (smallSubtitle) typo().bodySmall else typo().bodyMedium,
-                    color = if (isEnable) Color.Unspecified else disabledContentColor,
-                    // No maxLines: with a cap and no overflow set, Compose defaults to Clip and cut
-                    // the second line through the middle of the glyphs, with no ellipsis to show
-                    // anything was missing. A settings list scrolls vertically anyway, and these
-                    // descriptions are translated — German and Vietnamese run longer than the
-                    // English they were sized against, so any fixed cap just moves the problem to
-                    // another language.
-                )
+                if (selected == null || subtitle.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = subtitle,
+                        style = if (smallSubtitle) typo().bodySmall else typo().bodyMedium,
+                        color = if (isEnable) Color.Unspecified else disabledContentColor,
+                        // No maxLines: with a cap and no overflow set, Compose defaults to Clip and cut
+                        // the second line through the middle of the glyphs, with no ellipsis to show
+                        // anything was missing. A settings list scrolls vertically anyway, and these
+                        // descriptions are translated — German and Vietnamese run longer than the
+                        // English they were sized against, so any fixed cap just moves the problem to
+                        // another language.
+                    )
+                }
 
                 otherView?.let {
                     Spacer(Modifier.height(16.dp))
                     it.invoke()
                 }
             }
-            if (switch == null && onClick != null && isEnable) SettingChevron()
+            if (switch == null && selected == null && onClick != null && isEnable) SettingChevron()
+            if (selected != null) {
+                Spacer(Modifier.width(10.dp))
+                RadioButton(
+                    selected = selected,
+                    onClick = onClick,
+                    enabled = isEnable,
+                )
+            }
             if (switch != null) {
                 Spacer(Modifier.width(10.dp))
                 Switch(
@@ -297,10 +310,12 @@ fun SettingGroup(
 /** What the Settings search field holds, already put through [searchKey]; empty while nothing is typed. */
 val LocalSettingSearch = compositionLocalOf { "" }
 
+/** Canonical decomposition (NFD): java.text.Normalizer on Android and Desktop, Foundation on iOS. */
+internal expect fun normalizeNfd(text: String): String
+
 /** Lower case, accents dropped and đ read as d, so typing "loi bai hat" finds "Lời bài hát". */
 fun searchKey(text: String): String =
-    Normalizer
-        .normalize(text.lowercase(), Normalizer.Form.NFD)
+    normalizeNfd(text.lowercase())
         .replace(CombiningMarks, "")
         .replace('đ', 'd')
 

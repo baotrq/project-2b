@@ -23,14 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -55,17 +52,18 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.copyToClipboard
+import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
+import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.Chip
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.RippleIconButton
+import com.maxrave.simpmusic.ui.component.SearchTextField
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
-import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.ContentCopy
 import com.maxrave.simpmusic.ui.icon.Delete
 import com.maxrave.simpmusic.ui.icon.Download
@@ -74,15 +72,16 @@ import com.maxrave.simpmusic.ui.icon.KeyboardDoubleArrowDown
 import com.maxrave.simpmusic.ui.icon.Pause
 import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.RestartAlt
-import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.UnfoldLess
 import com.maxrave.simpmusic.ui.icon.UnfoldMore
 import com.maxrave.simpmusic.ui.theme.LocalDesktopShell
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -299,7 +298,7 @@ fun AppLogScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    LogSearchField(query, { query = it }, Modifier.width(360.dp))
+                    SearchTextField(query, { query = it }, stringResource(Res.string.log_search_hint), Modifier.width(360.dp))
                     if (tab == 0) {
                         LevelChips(minLevel) { minLevel = it }
                         Spacer(Modifier.weight(1f))
@@ -307,7 +306,12 @@ fun AppLogScreen(
                     }
                 }
             } else {
-                LogSearchField(query, { query = it }, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp))
+                SearchTextField(
+                    query,
+                    { query = it },
+                    stringResource(Res.string.log_search_hint),
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                )
                 if (tab == 0) {
                     Row(
                         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
@@ -349,11 +353,17 @@ fun AppLogScreen(
                                 EndOfPage()
                             }
                         }
+                        VerticalScrollBar(
+                            scrollState = logListState,
+                            modifier = Modifier.padding(bottom = DesktopMiniPlayerClearance),
+                        )
                     }
 
                     else -> {
                         var expanded by remember { mutableStateOf(emptySet<Long>()) }
+                        val errorListState = rememberLazyListState()
                         LazyColumn(
+                            state = errorListState,
                             contentPadding = PaddingValues(top = 12.dp, bottom = bottomInset),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.padding(horizontal = if (wide) 20.dp else 16.dp),
@@ -371,6 +381,10 @@ fun AppLogScreen(
                                 EndOfPage()
                             }
                         }
+                        VerticalScrollBar(
+                            scrollState = errorListState,
+                            modifier = Modifier.padding(bottom = DesktopMiniPlayerClearance),
+                        )
                     }
                 }
             }
@@ -414,48 +428,13 @@ private fun LogTabs(
                             containerColor = MaterialTheme.colorScheme.error,
                             contentColor = MaterialTheme.colorScheme.onError,
                         ) {
-                            Text(errorCount.toString(), fontSize = 11.sp, color = LocalContentColor.current)
+                            Text(errorCount.toString(), fontSize = scaledSp(11), color = LocalContentColor.current)
                         }
                     }
                 }
             },
         )
     }
-}
-
-@Composable
-private fun LogSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    TextField(
-        value = query,
-        onValueChange = onQueryChange,
-        modifier = modifier,
-        singleLine = true,
-        shape = RoundedCornerShape(8.dp),
-        textStyle = typo().labelMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-        placeholder = { Text(stringResource(Res.string.log_search_hint), style = typo().labelMedium) },
-        leadingIcon = { Icon(SimpIcons.Search, contentDescription = null) },
-        trailingIcon =
-            if (query.isNotEmpty()) {
-                {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(SimpIcons.Close, contentDescription = null)
-                    }
-                }
-            } else {
-                null
-            },
-        colors =
-            TextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            ),
-    )
 }
 
 /** The lowest level shown: Info is everything the file holds, Error the errors alone. */
@@ -514,8 +493,8 @@ private fun LogRow(
             Text(
                 clockTime(line.epochMillis),
                 fontFamily = mono,
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
+                fontSize = scaledSp(12),
+                lineHeight = scaledSp(18),
                 color = onSurfaceVariant,
                 modifier = Modifier.width(108.dp),
             )
@@ -525,8 +504,8 @@ private fun LogRow(
             Text(
                 line.tag,
                 fontFamily = mono,
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
+                fontSize = scaledSp(12),
+                lineHeight = scaledSp(18),
                 color = onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -536,8 +515,8 @@ private fun LogRow(
             Text(
                 line.message,
                 fontFamily = mono,
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp,
+                fontSize = scaledSp(12.5f),
+                lineHeight = scaledSp(18),
                 color = onSurface,
                 maxLines = 8,
                 overflow = TextOverflow.Ellipsis,
@@ -546,17 +525,17 @@ private fun LogRow(
     } else {
         Column(rowModifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(clockTime(line.epochMillis), fontFamily = mono, fontSize = 11.sp, color = onSurfaceVariant)
+                Text(clockTime(line.epochMillis), fontFamily = mono, fontSize = scaledSp(11), color = onSurfaceVariant)
                 Spacer(Modifier.width(8.dp))
                 LevelBadge(line.level, mono)
                 Spacer(Modifier.width(8.dp))
-                Text(line.tag, fontFamily = mono, fontSize = 11.sp, color = onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(line.tag, fontFamily = mono, fontSize = scaledSp(11), color = onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(
                 line.message,
                 fontFamily = mono,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
+                fontSize = scaledSp(12),
+                lineHeight = scaledSp(17),
                 color = onSurface,
                 maxLines = 8,
                 overflow = TextOverflow.Ellipsis,
@@ -586,7 +565,7 @@ private fun LevelBadge(
             .background(color.copy(alpha = 0.18f)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(level.toString(), fontFamily = mono, fontSize = 10.sp, color = color)
+        Text(level.toString(), fontFamily = mono, fontSize = scaledSp(10), color = color)
     }
 }
 
@@ -627,14 +606,14 @@ private fun ErrorCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Text(clockTime(line.epochMillis), fontFamily = mono, fontSize = 11.sp, color = onSurfaceVariant)
+            Text(clockTime(line.epochMillis), fontFamily = mono, fontSize = scaledSp(11), color = onSurfaceVariant)
             RippleIconButton(SimpIcons.ContentCopy, tint = onSurfaceVariant, onClick = onCopy)
         }
         Text(
             line.message,
             fontFamily = mono,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
+            fontSize = scaledSp(12),
+            lineHeight = scaledSp(17),
             color = onSurface,
             modifier = Modifier.padding(end = 12.dp),
         )
@@ -660,8 +639,8 @@ private fun ErrorCard(
                     Text(
                         line.detail,
                         fontFamily = mono,
-                        fontSize = 10.5.sp,
-                        lineHeight = 15.5.sp,
+                        fontSize = scaledSp(10.5f),
+                        lineHeight = scaledSp(15.5f),
                         color = onSurfaceVariant,
                         softWrap = false,
                     )

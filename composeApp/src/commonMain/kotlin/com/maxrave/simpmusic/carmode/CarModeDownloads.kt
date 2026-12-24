@@ -23,6 +23,7 @@ import com.maxrave.simpmusic.utils.CustomLyrics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -331,12 +332,12 @@ object CarModeDownloads : KoinComponent {
             if (page.isEmpty()) break
             for (song in page) {
                 if (song.totalPlayTime <= 0 || LiveStreamRegistry.isLive(song.videoId)) continue
-                record.putIfAbsent(song.videoId, now)
+                record.getOrPut(song.videoId) { now }
                 budget += estimatedBytes(song)
             }
             offset += page.size
         }
-        songRepository.getTopPlayedSongs(TOP_PLAYED).forEach { record.putIfAbsent(it.videoId, now) }
+        songRepository.getTopPlayedSongs(TOP_PLAYED).forEach { record.getOrPut(it.videoId) { now } }
         Logger.i(TAG, "Seeded the pool with ${record.size} songs from play history and the top $TOP_PLAYED")
     }
 

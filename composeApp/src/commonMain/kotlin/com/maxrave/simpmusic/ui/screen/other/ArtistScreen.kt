@@ -1,5 +1,23 @@
 package com.maxrave.simpmusic.ui.screen.other
 
+import simpmusic.composeapp.generated.resources.artist
+import simpmusic.composeapp.generated.resources.share_as_image
+import simpmusic.composeapp.generated.resources.share_link
+import simpmusic.composeapp.generated.resources.artist_you_top_song_plays
+import simpmusic.composeapp.generated.resources.artist_you_top_song
+import simpmusic.composeapp.generated.resources.artist_you_first
+import simpmusic.composeapp.generated.resources.artist_you_time
+import simpmusic.composeapp.generated.resources.artist_you_plays
+import simpmusic.composeapp.generated.resources.you_and_artist
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import com.maxrave.simpmusic.viewModel.ArtistYou
+import com.maxrave.simpmusic.ui.theme.ArtworkShape
+import com.maxrave.simpmusic.ui.screen.home.analytics.formatListeningTime
+import com.maxrave.simpmusic.ui.screen.home.analytics.formatChartDay
+import com.maxrave.simpmusic.ui.component.share.ShareItemSheet
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
+import com.maxrave.domain.data.entities.SongEntity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -73,6 +91,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,6 +111,11 @@ import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.utils.toSongEntity
+import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
+import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
+import com.maxrave.simpmusic.extension.titleMarquee
+import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.expect.shareUrl
 import com.maxrave.simpmusic.expect.ui.MediaPlayerView
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
@@ -150,6 +174,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -191,6 +216,22 @@ fun ArtistScreen(
     var showHeaderVideo by rememberSaveable(channelId) { mutableStateOf(true) }
     val shareTitle = stringResource(Res.string.share)
     val artistLogo by viewModel.artistLogo.collectAsStateWithLifecycle()
+    var shareMenu by remember { mutableStateOf(false) }
+    var shareArtistImage by remember { mutableStateOf(false) }
+    if (shareArtistImage) {
+        (artistScreenState as? ArtistScreenState.Success)?.let { success ->
+            ShareItemSheet(
+                item =
+                    ShareCardItem(
+                        title = success.data.title.orEmpty(),
+                        subtitle = stringResource(Res.string.artist),
+                        artworkUrl = success.data.imageUrl?.toSquareThumbnailUrl(),
+                        circle = true,
+                    ),
+                onDismiss = { shareArtistImage = false },
+            )
+        }
+    }
 
     val playingTrack by remember {
         sharedViewModel.nowPlayingState.map { it?.track?.videoId }
@@ -461,6 +502,7 @@ fun ArtistScreen(
                                                     .background(artworkScrimBrush(mutedPaletteBg)),
                                         )
                                         // Artist name (TEXT for now — logo image is roadmap) + subscriber · view
+                                        val nameHorizontalPadding = 20.dp
                                         Column(
                                             modifier =
                                                 Modifier
@@ -468,14 +510,14 @@ fun ArtistScreen(
                                                     // Lift the name + subtitle together with the action row.
                                                     .offset(y = (-36).dp)
                                                     .fillMaxWidth()
-                                                    .padding(horizontal = 20.dp)
+                                                    .padding(horizontal = nameHorizontalPadding)
                                                     .padding(bottom = 16.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                         ) {
                                             val logo = artistLogo
                                             // The name stays as text until the logo image has actually
-                                            // loaded, then the two cross-fade and the box eases to the
-                                            // logo's height. Swapping on the logo's url alone blanked the
+                                            // loaded, then the two cross-fade. Android also eases the
+                                            // box to the logo's height. Swapping on the logo's url alone blanked the
                                             // line until the image arrived and then popped it in. Saveable,
                                             // so coming back to the page shows the logo straight away.
                                             var logoLoaded by rememberSaveable(logo?.logoUrl) { mutableStateOf(false) }
@@ -485,7 +527,13 @@ fun ArtistScreen(
                                                 label = "artistNameLogo",
                                             )
                                             Box(
-                                                modifier = Modifier.fillMaxWidth().animateContentSize(),
+                                                modifier =
+                                                    Modifier.fillMaxWidth().then(
+                                                        // Desktop already receives animated widths from the
+                                                        // Now Playing panel. A second size animation lags
+                                                        // behind the image and makes it slide down.
+                                                        if (getPlatform() == Platform.Desktop) Modifier else Modifier.animateContentSize(),
+                                                    ),
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 if (logoAlpha < 1f) {
@@ -508,6 +556,29 @@ fun ArtistScreen(
                                                         onSuccess = { logoLoaded = true },
                                                         modifier =
                                                             Modifier
+                                                                .then(
+                                                                    if (getPlatform() == Platform.Desktop) {
+                                                                        // Follow the panel's animated width in measure only;
+                                                                        // do not recompose the video/blur/glass header.
+                                                                        Modifier.layout { measurable, constraints ->
+                                                                            val panelWidth = constraints.maxWidth + (nameHorizontalPadding * 2).roundToPx()
+                                                                            val scale = (panelWidth.toFloat() / screenInfo.wPX.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                                                            val maxHeight = minOf(constraints.maxHeight, (84.dp.toPx() * scale).roundToInt())
+                                                                            val placeable =
+                                                                                measurable.measure(
+                                                                                    constraints.copy(
+                                                                                        minHeight = constraints.minHeight.coerceAtMost(maxHeight),
+                                                                                        maxHeight = maxHeight,
+                                                                                    ),
+                                                                                )
+                                                                            layout(placeable.width, placeable.height) {
+                                                                                placeable.placeRelative(0, 0)
+                                                                            }
+                                                                        }
+                                                                    } else {
+                                                                        Modifier
+                                                                    },
+                                                                )
                                                                 .fillMaxWidth(0.7f)
                                                                 .heightIn(max = 84.dp)
                                                                 .graphicsLayer { alpha = logoAlpha },
@@ -569,10 +640,27 @@ fun ArtistScreen(
                                                 )
                                             }
                                         }
-                                        IconButton(
-                                            onClick = { shareUrl(shareTitle, "https://music.youtube.com/channel/$channelId") },
-                                        ) {
-                                            Icon(SimpIcons.IosShare, contentDescription = shareTitle, tint = Color.White)
+                                        // Two ways to share: the link, as before, or the artist as an image.
+                                        Box {
+                                            IconButton(onClick = { shareMenu = true }) {
+                                                Icon(SimpIcons.IosShare, contentDescription = shareTitle, tint = Color.White)
+                                            }
+                                            DropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(Res.string.share_link), style = typo().labelSmall) },
+                                                    onClick = {
+                                                        shareMenu = false
+                                                        shareUrl(shareTitle, "https://music.youtube.com/channel/$channelId")
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(Res.string.share_as_image), style = typo().labelSmall) },
+                                                    onClick = {
+                                                        shareMenu = false
+                                                        shareArtistImage = true
+                                                    },
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -684,6 +772,10 @@ fun ArtistScreen(
                             )
                         }
                     }
+                    VerticalScrollBar(
+                        scrollState = lazyState,
+                        modifier = Modifier.padding(bottom = DesktopMiniPlayerClearance),
+                    )
 
                     // Haze top bar appears once the header scrolls away.
                     AnimatedVisibility(
@@ -842,6 +934,19 @@ private fun ArtistSections(
                     )
                 },
             )
+        }
+
+        // "You and <artist>": this listener's own plays of the artist, on every device. Shown only
+        // while local tracking is on and the artist was played at least once.
+        val artistYou by viewModel.artistListening.collectAsStateWithLifecycle()
+        androidx.compose.animation.AnimatedVisibility(artistYou != null) {
+            artistYou?.let { you ->
+                YouAndArtistSection(
+                    artistName = state.data.title.orEmpty(),
+                    you = you,
+                    onPlayTopSong = { song -> viewModel.playTopSong(song, song.title) },
+                )
+            }
         }
 
         // Popular Songs
@@ -1301,6 +1406,85 @@ private fun ArtistSections(
             )
         }
         EndOfPage()
+    }
+}
+
+/**
+ * "You and <artist>", after Prism's panel: plays, listening time, the day of the first play, and the
+ * most played song, which plays when tapped. Colours follow the sections around it, which draw white
+ * on the artwork-tinted page.
+ */
+@Composable
+private fun YouAndArtistSection(
+    artistName: String,
+    you: ArtistYou,
+    onPlayTopSong: (SongEntity) -> Unit,
+) {
+    val label = Color(0xC4FFFFFF)
+    Column {
+        Text(
+            text = stringResource(Res.string.you_and_artist, artistName),
+            style = typo().labelMedium,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+        )
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            ArtistYouFact(stringResource(Res.string.artist_you_plays), "${you.plays}", label, Modifier.weight(1f))
+            ArtistYouFact(stringResource(Res.string.artist_you_time), formatListeningTime(you.seconds), label, Modifier.weight(1f))
+        }
+        you.firstPlayed?.let { day ->
+            ArtistYouFact(
+                stringResource(Res.string.artist_you_first),
+                formatChartDay(day),
+                label,
+                Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+            )
+        }
+        you.topSong?.let { song ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .clickable { onPlayTopSong(song) }
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+            ) {
+                AsyncImage(
+                    model = song.thumbnails,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(40.dp).clip(ArtworkShape),
+                )
+                ArtistYouFact(
+                    stringResource(Res.string.artist_you_top_song),
+                    pluralStringResource(Res.plurals.artist_you_top_song_plays, you.topSongPlays, song.title, you.topSongPlays),
+                    label,
+                    Modifier.padding(start = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtistYouFact(
+    title: String,
+    value: String,
+    labelColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Text(text = title.uppercase(), style = typo().bodySmall, color = labelColor, maxLines = 1)
+        Text(
+            text = value,
+            style = typo().titleSmall,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

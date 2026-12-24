@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.other
 
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -67,6 +68,8 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.kmpalette.rememberPaletteState
 import com.kyant.backdrop.highlight.Highlight
+import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
+import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.barBlurStyle
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.ui.component.DownloadingIndicator
@@ -106,6 +109,7 @@ import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
+import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.AlbumViewModel
@@ -437,7 +441,7 @@ fun AlbumScreen(
                                                         modifier =
                                                             Modifier
                                                                 .size(280.dp)
-                                                                .clip(RoundedCornerShape(8.dp)),
+                                                                .clip(ArtworkShape),
                                                     )
                                                     Column(
                                                         modifier = Modifier.weight(1f),
@@ -932,6 +936,10 @@ fun AlbumScreen(
                         EndOfPage()
                     }
                 }
+                VerticalScrollBar(
+                    scrollState = lazyState,
+                    modifier = Modifier.padding(bottom = DesktopMiniPlayerClearance),
+                )
                 AnimatedVisibility(
                     visible = shouldHideTopBar && !selectionState.isActive,
                     enter = fadeIn() + slideInVertically(),
@@ -1052,6 +1060,12 @@ fun AlbumScreen(
                                 uiState.listTrack.toCollection(arrayListOf()),
                             )
                         },
+                        shareCard =
+                            ShareCardItem(
+                                title = uiState.title,
+                                subtitle = listOf(stringResource(Res.string.album), uiState.artist.name).filter { it.isNotBlank() }.joinToString(" · "),
+                                artworkUrl = uiState.thumbnail,
+                            ),
                     )
                 }
             }

@@ -3,12 +3,17 @@ package com.maxrave.simpmusic.di
 import com.maxrave.simpmusic.viewModel.AlbumViewModel
 import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.viewModel.AnalyticsViewModel
+import com.maxrave.simpmusic.viewModel.BlockedContentViewModel
 import com.maxrave.simpmusic.viewModel.ListenTogetherSettingsViewModel
 import com.maxrave.simpmusic.viewModel.ListenTogetherViewModel
 import com.maxrave.simpmusic.viewModel.ArtistViewModel
 import com.maxrave.simpmusic.viewModel.BrowseViewModel
 import com.maxrave.simpmusic.viewModel.BrowserLoginViewModel
 import com.maxrave.simpmusic.viewModel.CommentsViewModel
+import com.maxrave.simpmusic.viewModel.FindLyricsViewModel
+import com.maxrave.simpmusic.viewModel.LyricsSourcesViewModel
+import com.maxrave.simpmusic.viewModel.RadioBuilderViewModel
+import com.maxrave.simpmusic.viewModel.RecognitionHistoryViewModel
 import com.maxrave.simpmusic.viewModel.SoundCloudPlayerViewModel
 import com.maxrave.simpmusic.viewModel.HomeViewModel
 import com.maxrave.simpmusic.viewModel.ImportPlaylistViewModel
@@ -39,11 +44,15 @@ import com.maxrave.simpmusic.viewModel.NameCardViewModel
 import com.maxrave.simpmusic.viewModel.WrappedViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import com.maxrave.simpmusic.viewModel.MediaQualityViewModel
 
 val viewModelModule =
     module {
         single {
             SharedViewModel(
+                get(),
+                get(),
+                get(),
                 get(),
                 get(),
                 get(),
@@ -77,6 +86,10 @@ val viewModelModule =
         viewModel { LibrarySyncPhoneViewModel(get()) }
         viewModel { BrowserLoginViewModel(get()) }
         viewModel { CommentsViewModel(get(), get()) }
+        viewModel { LyricsSourcesViewModel(get()) }
+        viewModel { BlockedContentViewModel(get(), get()) }
+        viewModel { RecognitionHistoryViewModel(get()) }
+        viewModel { FindLyricsViewModel(get(), get()) }
         viewModel { NameCardViewModel(get(), get()) }
         viewModel { SoundCloudPlayerViewModel(get()) }
         viewModel {
@@ -130,6 +143,7 @@ val viewModelModule =
             HomeViewModel(
                 get(),
                 get(),
+                get(),
             )
         }
         viewModel {
@@ -148,10 +162,15 @@ val viewModelModule =
                 get(),
                 get(),
                 get(),
+                get(),
+                get(),
+                get(),
             )
         }
         viewModel {
             ArtistViewModel(
+                get(),
+                get(),
                 get(),
                 get(),
                 get(),
@@ -167,10 +186,12 @@ val viewModelModule =
         viewModel {
             LogInViewModel(
                 get(),
+                get(),
             )
         }
         viewModel {
             PodcastViewModel(
+                get(),
                 get(),
             )
         }
@@ -186,6 +207,13 @@ val viewModelModule =
         }
         viewModel {
             RecentlySongsViewModel(
+                get(),
+            )
+        }
+        viewModel {
+            RadioBuilderViewModel(
+                get(),
+                get(),
                 get(),
             )
         }
@@ -247,6 +275,9 @@ val viewModelModule =
         }
         viewModel {
             ListenTogetherSettingsViewModel(get())
+        }
+        viewModel {
+            MediaQualityViewModel(get())
         }
         viewModel {
             ListenTogetherViewModel(

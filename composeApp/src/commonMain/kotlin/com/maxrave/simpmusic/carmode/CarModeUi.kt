@@ -1,6 +1,7 @@
 package com.maxrave.simpmusic.carmode
 
 import androidx.compose.runtime.Composable
+import com.maxrave.simpmusic.extension.formatOneDecimal
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.car_mode_offline_done
@@ -25,4 +26,4 @@ fun carModeOfflineSummary(status: CarModeDownloads.Status): String {
 }
 
 // Compose Resources take %1$s and nothing else, so the number is formatted here.
-private fun gigabytes(bytes: Long): String = "%.1f GB".format(bytes / (1024.0 * 1024 * 1024))
+private fun gigabytes(bytes: Long): String = formatOneDecimal(bytes / (1024.0 * 1024 * 1024)) + " GB"

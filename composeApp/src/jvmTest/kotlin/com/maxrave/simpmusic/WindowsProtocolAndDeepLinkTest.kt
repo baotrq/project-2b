@@ -103,7 +103,7 @@ class WindowsProtocolAndDeepLinkTest {
     }
 
     @Test
-    fun restoreRequestCarriesAppLinksAndLastfmCallbacks() {
+    fun restoreRequestCarriesDiscordAndLastfmCallbacks() {
         val dir = createTempDirectory("simpmusic-deeplink-test").toFile().also { tempDir = it }
         val restoreRequest = File(dir, "simpmusic.restore_request").toPath()
 
@@ -112,19 +112,18 @@ class WindowsProtocolAndDeepLinkTest {
 
         // Second instance writes the link into its restore request; the running one reads it off
         // the request (watcher thread) and delivers it when the window is restored.
-        // Fork: no Discord OAuth here (the token login stays), so the first link is an app link,
-        // which the handler turns into its simpmusic.org form.
-        val watchUri = "simpmusic://watch?v=abc"
-        DesktopDeepLinkHandler.writePendingUri(restoreRequest, watchUri)
+        val discordUri = "simpmusic://discord-auth?code=abc&state=123"
+        DesktopDeepLinkHandler.writePendingUri(restoreRequest, discordUri)
         DesktopDeepLinkHandler.readPendingUri(restoreRequest)
         DesktopDeepLinkHandler.consumePendingUri()
         assertEquals(1, delivered.size)
 
-        val watchData = delivered.single().data
-        assertNotNull(watchData)
-        assertEquals("https", watchData.scheme)
-        assertEquals("simpmusic.org", watchData.host)
-        assertEquals("abc", watchData.getQueryParameter("v"))
+        val discordData = delivered.single().data
+        assertNotNull(discordData)
+        assertEquals("simpmusic", discordData.scheme)
+        assertEquals("discord-auth", discordData.host)
+        assertEquals("abc", discordData.getQueryParameter("code"))
+        assertEquals("123", discordData.getQueryParameter("state"))
 
         // A link is delivered once: a later restore (tray, Dock) carries nothing.
         DesktopDeepLinkHandler.consumePendingUri()

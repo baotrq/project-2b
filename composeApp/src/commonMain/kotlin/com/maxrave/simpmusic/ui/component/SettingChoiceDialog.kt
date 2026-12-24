@@ -73,14 +73,13 @@ import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Remove
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.extension.normalizeNfd
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.lyrics_offset_reset
 import simpmusic.composeapp.generated.resources.lyrics_offset_value
 import simpmusic.composeapp.generated.resources.search
-import java.text.Normalizer
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Lists longer than this get a search box. */
@@ -242,28 +241,15 @@ private const val OFFSET_SLIDER_RANGE = 2000
 /** The flag emoji for a two-letter country code, built from regional indicator letters. */
 fun countryFlag(code: String): String? {
     if (code.length != 2 || !code.all { it in 'A'..'Z' }) return null
-    return buildString { code.forEach { appendCodePoint(0x1F1E6 + (it - 'A')) } }
-}
-
-/** A country code's name in the app's language ("VN" → "Vietnam" / "Việt Nam"). */
-fun countryName(code: String): String = Locale("", code).getDisplayCountry(Locale.getDefault()).ifBlank { code }
-
-/** A two-letter language code's name in the app's language ("ja" → "Japanese" / "Tiếng Nhật"). */
-fun languageName(code: String): String =
-    Locale(code).getDisplayLanguage(Locale.getDefault()).replaceFirstChar { it.titlecase(Locale.getDefault()) }.ifBlank { code }
-
-/** The language's own name for itself ("ja" → "日本語"), or null when it reads the same as [languageName]. */
-fun languageNativeName(code: String): String? =
-    Locale(code).let { it.getDisplayLanguage(it) }.replaceFirstChar { it.titlecase(Locale(code)) }.takeIf {
-        it.isNotBlank() && it != code && it != languageName(code)
+    // Regional indicators sit above the BMP, so each is written as a surrogate pair.
+    return buildString {
+        code.forEach {
+            val offset = 0x1F1E6 + (it - 'A') - 0x10000
+            append((0xD800 + (offset shr 10)).toChar())
+            append((0xDC00 + (offset and 0x3FF)).toChar())
+        }
     }
-
-/** Every two-letter language code the system can name, sorted by that name. */
-fun namedLanguageCodes(): List<String> =
-    Locale
-        .getISOLanguages()
-        .filter { Locale(it).getDisplayLanguage(Locale.getDefault()).let { name -> name.isNotBlank() && name != it } }
-        .sortedBy { languageName(it).searchKey() }
+}
 
 @Composable
 private fun ChoiceDialogFrame(
@@ -537,8 +523,9 @@ private fun List<String>.matching(
 }
 
 // Case and accents ignored, so "tieng viet" finds "Tiếng Việt".
-private fun String.searchKey(): String =
-    Normalizer
-        .normalize(trim().lowercase(), Normalizer.Form.NFD)
+internal fun String.searchKey(): String =
+    trim()
+        .lowercase()
+        .normalizeNfd()
         .replace(Regex("\\p{Mn}+"), "")
         .replace('đ', 'd')

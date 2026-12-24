@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -32,7 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -87,6 +88,7 @@ import com.maxrave.simpmusic.ui.icon.PushPin
 import com.maxrave.simpmusic.ui.icon.QueueMusic
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.SkipNext
+import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalForceDarkText
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
@@ -299,7 +301,7 @@ fun SongFullWidthItems(
                                 modifier =
                                     Modifier
                                         .fillMaxSize()
-                                        .clip(RoundedCornerShape(4.dp)),
+                                        .clip(ArtworkShape),
                             )
                         } else {
                             Text(
@@ -465,7 +467,7 @@ fun SuggestItems(
                                 Modifier
                                     .wrapContentHeight()
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(4.dp)),
+                                    .clip(ArtworkShape),
                         )
                     }
                 }
@@ -522,6 +524,7 @@ fun SuggestItems(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistFullWidthItems(
     data: PlaylistType,
@@ -531,6 +534,40 @@ fun PlaylistFullWidthItems(
     forceDark: Boolean = LocalForceDarkText.current,
 ) {
     val contentColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
+    // Playlists and radios get Like and Share behind a ⋯, as a song row does; albums, podcasts
+    // and local playlists keep the row as it was. The id is the one the row opens, which is also the
+    // id the playlist page saves under.
+    val menuTarget: PlaylistEntity? =
+        when (data) {
+            is PlaylistEntity -> data
+            is PlaylistsResult ->
+                if (data.resultType == "Podcast") {
+                    null
+                } else {
+                    PlaylistEntity(
+                        id = data.browseId,
+                        title = data.title,
+                        author = data.author,
+                        thumbnails = data.thumbnails.lastOrNull()?.url ?: "",
+                    )
+                }
+            else -> null
+        }
+    var showMenu by remember { mutableStateOf(false) }
+    if (showMenu && menuTarget != null) {
+        PlaylistBottomSheet(
+            onDismiss = { showMenu = false },
+            playlistId = menuTarget.id,
+            playlistName = menuTarget.title,
+            saveAs = menuTarget,
+            shareCard =
+                ShareCardItem(
+                    title = menuTarget.title,
+                    subtitle = listOfNotNull(stringResource(Res.string.playlist), menuTarget.author).filter { it.isNotBlank() }.joinToString(" · "),
+                    artworkUrl = menuTarget.thumbnails,
+                ),
+        )
+    }
     val subtitleColor = if (forceDark) Color(0xC4FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         modifier =
@@ -622,7 +659,7 @@ fun PlaylistFullWidthItems(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(4.dp)),
+                            .clip(ArtworkShape),
                 )
             }
             Column(
@@ -693,6 +730,11 @@ fun PlaylistFullWidthItems(
             }
             if (rightView != null) {
                 rightView()
+            }
+            if (menuTarget != null) {
+                RippleIconButton(imageVector = SimpIcons.MoreVert, fillMaxSize = false, tint = contentColor) {
+                    showMenu = true
+                }
             }
         }
     }

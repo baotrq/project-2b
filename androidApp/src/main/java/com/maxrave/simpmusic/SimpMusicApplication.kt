@@ -20,7 +20,6 @@ import coil3.request.CachePolicy
 import coil3.request.crossfade
 import com.maxrave.common.AppIdentity
 import com.maxrave.data.di.loader.loadAllModules
-import com.maxrave.domain.data.player.MeteredNetwork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.repository.LibrarySyncPhoneRepository
@@ -28,7 +27,6 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.carmode.CarMode
 import com.maxrave.simpmusic.carmode.CarModeDownloads
 import com.maxrave.simpmusic.di.viewModelModule
-import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
 import com.maxrave.simpmusic.led.LedStripSync
 import com.maxrave.simpmusic.playbacksync.PlaybackSync
 import com.maxrave.simpmusic.playbacksync.SettingsSync
@@ -43,6 +41,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import multiplatform.network.cmptoast.AppContext
+import com.maxrave.ktorext.network.applyAppNetwork
 import okhttp3.OkHttpClient
 import okio.FileSystem
 import org.koin.android.ext.koin.androidContext
@@ -54,9 +53,11 @@ import org.koin.core.context.loadKoinModules
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
 import org.simpmusic.crashlytics.configCrashlytics
+import org.simpmusic.discord.configDiscord
 import org.simpmusic.lastfm.configLastfm
 import java.io.File
 import java.lang.reflect.Field
+import com.maxrave.simpmusic.utils.SmallerArtworkInterceptor
 
 class SimpMusicApplication :
     Application(),
@@ -74,8 +75,10 @@ class SimpMusicApplication :
         Logger.debugEnabled = BuildConfig.DEBUG
         // First, so the rest of startup reaches the App log too (Settings → Developer option).
         Logger.enableFileLogging(File(filesDir, "logs").path)
-        configCrashlytics(this, BuildKonfig.sentryDsn)
+        configCrashlytics(this, BuildKonfig.sentryDsn, isDevBuild = BuildConfig.DEBUG)
         configLastfm(BuildKonfig.lastfmApiKey, BuildKonfig.lastfmSecret)
+        // Before Koin: DiscordRepository is created at start and reads which login this build uses.
+        configDiscord(BuildKonfig.discordClientId)
         startKoin {
             // DEBUG logs every definition Koin creates, which is a lot of work at startup.
             androidLogger(level = if (BuildConfig.DEBUG) Level.DEBUG else Level.ERROR)
@@ -99,8 +102,6 @@ class SimpMusicApplication :
 
         // initialize WorkManager
         WorkManager.initialize(this, workConfig)
-
-        MeteredNetwork.check = { !isOnUnmeteredNetwork() }
 
         // Fork: Car mode's switch, mirrored for the image loader (cover TTL).
         CarMode.start(dataStoreManager, applicationScope)
@@ -177,11 +178,12 @@ class SimpMusicApplication :
             ImageLoader
                 .Builder(context)
                 .components {
+                    add(SmallerArtworkInterceptor())
                     add(NetworkFirstInterceptor(currentTtlMillis = CarMode::imageTtlMillis) { imageLoader })
                     add(
                         OkHttpNetworkFetcherFactory(
                             callFactory = {
-                                OkHttpClient()
+                                OkHttpClient.Builder().applyAppNetwork().build()
                             },
                         ),
                     )

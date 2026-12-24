@@ -18,7 +18,9 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -31,13 +33,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
-import java.security.MessageDigest
-import java.security.SecureRandom
-import java.util.Base64
-import javax.crypto.Cipher
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.SecretKeySpec
+import org.koin.core.component.get
+import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 
 private const val TAG = "SettingsSync"
 
@@ -99,8 +97,8 @@ object SettingsSync : KoinComponent {
     /** Waiting on the server must never hold a translation up for long. */
     private const val TRANSLATION_FETCH_TIMEOUT_MS = 5_000L
 
-    private val dataStore: DataStoreManager by inject()
-    private val signIns: SignInSyncRepository by inject()
+    private val dataStore: DataStoreManager get() = get()
+    private val signIns: SignInSyncRepository get() = get()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
 
@@ -112,6 +110,8 @@ object SettingsSync : KoinComponent {
     private val firstPull = CompletableDeferred<Unit>()
 
     fun start() {
+        // As in PlaybackSync: an iOS restart starts this again over a new settings store.
+        scope.coroutineContext.cancelChildren()
         scope.launch { pull() }
         scope.launch {
             firstPull.await()
@@ -181,7 +181,7 @@ object SettingsSync : KoinComponent {
     private suspend fun upload(current: String) {
         val (base, secret) = PlaybackSync.server() ?: return
         mutex.withLock {
-            val updatedAt = System.currentTimeMillis()
+            val updatedAt = Clock.System.now().toEpochMilliseconds()
             val envelope = SettingsEnvelope(PlaybackSync.deviceId(), updatedAt, seal(current, secret))
             val ok =
                 runCatching {
@@ -265,30 +265,19 @@ object SettingsSync : KoinComponent {
 internal fun translationKey(
     videoId: String,
     language: String,
-): String = "tl_" + "$videoId|$language".encodeToByteArray().joinToString("") { "%02x".format(it) }
+): String = "tl_" + "$videoId|$language".encodeToByteArray().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
 /** AES-256-GCM, `nonce || ciphertext || tag` in Base64. The key is derived from the sync key. */
 internal fun seal(
     plain: String,
     secret: String,
-): String {
-    val nonce = ByteArray(12).also { SecureRandom().nextBytes(it) }
-    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-    cipher.init(Cipher.ENCRYPT_MODE, settingsKey(secret), GCMParameterSpec(128, nonce))
-    return Base64.getEncoder().encodeToString(nonce + cipher.doFinal(plain.encodeToByteArray()))
-}
+): String = Base64.Default.encode(aesGcmSeal(settingsKey(secret), plain.encodeToByteArray(), null))
 
 internal fun open(
     sealed: String,
     secret: String,
-): String {
-    val bytes = Base64.getDecoder().decode(sealed)
-    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-    cipher.init(Cipher.DECRYPT_MODE, settingsKey(secret), GCMParameterSpec(128, bytes, 0, 12))
-    return cipher.doFinal(bytes, 12, bytes.size - 12).decodeToString()
-}
+): String = aesGcmOpen(settingsKey(secret), Base64.Default.decode(sealed), null).decodeToString()
 
 // The sync key is 24 random bytes, so a hash is enough to turn it into an AES key; the prefix keeps
 // this key apart from any other use of the same secret.
-private fun settingsKey(secret: String) =
-    SecretKeySpec(MessageDigest.getInstance("SHA-256").digest("simpmusic-sync/v1/settings:$secret".encodeToByteArray()), "AES")
+private fun settingsKey(secret: String) = sha256("simpmusic-sync/v1/settings:$secret".encodeToByteArray())

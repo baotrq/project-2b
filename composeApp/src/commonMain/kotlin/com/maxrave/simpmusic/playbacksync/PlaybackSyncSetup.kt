@@ -4,10 +4,10 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.lyricsfix.LyricsFixes
 import kotlinx.coroutines.flow.first
+import kotlin.io.encoding.Base64
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.util.Base64
 
 private const val TAG = "PlaybackSyncSetup"
 
@@ -58,14 +58,14 @@ object PlaybackSyncSetup {
     private val json = Json { ignoreUnknownKeys = true }
 
     fun encode(setup: Setup): String =
-        PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(json.encodeToString(Setup.serializer(), setup).encodeToByteArray())
+        PREFIX + Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(json.encodeToString(Setup.serializer(), setup).encodeToByteArray())
 
     /** The setup in [text], or null when it is not a valid setup code. */
     fun decode(text: String): Setup? {
         val body = text.trim().takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX) ?: return null
         val setup =
             runCatching {
-                json.decodeFromString(Setup.serializer(), Base64.getUrlDecoder().decode(body).decodeToString())
+                json.decodeFromString(Setup.serializer(), Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(body).decodeToString())
             }.getOrNull() ?: return null
         val url = setup.url.trim().trimEnd('/')
         val key = setup.key.trim()

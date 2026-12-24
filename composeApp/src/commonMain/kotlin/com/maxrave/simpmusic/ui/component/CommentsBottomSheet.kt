@@ -72,6 +72,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.maxrave.domain.data.model.comments.CommentLikeState
 import com.maxrave.domain.data.model.comments.YouTubeComment
+import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.ui.icon.CheckCircle
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Send
@@ -80,6 +81,7 @@ import com.maxrave.simpmusic.ui.icon.ThumbDown
 import com.maxrave.simpmusic.ui.icon.ThumbDownOutline
 import com.maxrave.simpmusic.ui.icon.ThumbUp
 import com.maxrave.simpmusic.ui.icon.ThumbUpOutline
+import com.maxrave.simpmusic.ui.theme.SheetTheme
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.CommentReplies
 import com.maxrave.simpmusic.viewModel.CommentsStatus
@@ -129,6 +131,7 @@ fun CommentsBottomSheet(
     initialDraft: String = "",
     viewModel: CommentsViewModel = koinViewModel(),
 ) {
+    SheetTheme {
     val draftVideoId = remember { videoId }
     val colors = rememberSurfaceDarkColors()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
@@ -175,10 +178,9 @@ fun CommentsBottomSheet(
                     .fillMaxSize()
                     .padding(top = with(localDensity) { WindowInsets.statusBars.getTop(localDensity).toDp() }),
         ) {
-            Card(
+                SheetSurface(
+                    sheetState = sheetState,
                 modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-                colors = CardDefaults.cardColors().copy(containerColor = colors.container),
             ) {
                 Box(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize()) {
@@ -273,6 +275,7 @@ fun CommentsBottomSheet(
         }
     }
 }
+}
 
 private class CommentRowActions(
     val onTimestamp: (String) -> Unit,
@@ -365,6 +368,10 @@ private fun CommentsBody(
                     }
                 }
             }
+            VerticalScrollBar(
+                scrollState = listState,
+                modifier = Modifier.padding(bottom = bottomPadding),
+            )
         }
     }
 }

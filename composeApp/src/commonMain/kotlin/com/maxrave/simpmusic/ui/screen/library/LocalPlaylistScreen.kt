@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.screen.library
 
+import simpmusic.composeapp.generated.resources.playlist
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -49,6 +51,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
+import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.barBlurStyle
 import com.maxrave.simpmusic.ui.component.DownloadingIndicator
 import com.maxrave.simpmusic.ui.icon.Search
@@ -87,7 +91,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -160,6 +163,7 @@ import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.Sort
 import com.maxrave.simpmusic.ui.icon.TipsAndUpdates
+import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
@@ -754,7 +758,7 @@ fun LocalPlaylistScreen(
                                             modifier =
                                                 Modifier
                                                     .size(280.dp)
-                                                    .clip(RoundedCornerShape(8.dp)),
+                                                    .clip(ArtworkShape),
                                         )
                                         Column(
                                             modifier = Modifier.weight(1f),
@@ -1428,6 +1432,10 @@ fun LocalPlaylistScreen(
             EndOfPage()
         }
     }
+    VerticalScrollBar(
+        scrollState = lazyState,
+        modifier = Modifier.padding(bottom = DesktopMiniPlayerClearance),
+    )
     AnimatedVisibility(
         visible = selectionState.isActive,
         enter = fadeIn() + slideInVertically(),
@@ -1522,6 +1530,12 @@ fun LocalPlaylistScreen(
         LocalPlaylistBottomSheet(
             isBottomSheetVisible = playlistBottomSheetShow,
             onDismiss = { playlistBottomSheetShow = false },
+            shareCard =
+                ShareCardItem(
+                    title = uiState.title,
+                    subtitle = stringResource(Res.string.playlist),
+                    artworkUrl = uiState.thumbnail,
+                ),
             title = uiState.title,
             ytPlaylistId = uiState.ytPlaylistId,
             onEditTitle =

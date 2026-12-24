@@ -4,6 +4,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -13,7 +14,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontStyle
+import org.jetbrains.compose.resources.Font
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.poppins_medium
 
 // Fork: the phone's own font (Samsung's One UI font, OnePlus Sans, Roboto…) instead of the bundled
 // Poppins, so the app reads like the rest of the system. Weights still come from each style below;
@@ -21,12 +28,71 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun fontFamily(): FontFamily = FontFamily.Default
 
+/** Poppins whatever the setting says, for designs drawn in it, such as the listening receipt. */
+@Composable
+fun poppinsFontFamily(): FontFamily =
+    FontFamily(
+        Font(Res.font.poppins_medium, FontWeight.Normal, FontStyle.Normal),
+    )
+
 /**
  * When true, [typo] keeps the original always-light text colors (pure white titles, #A8A8A8 body)
  * regardless of theme. Immersive screens drawn over dark artwork provide `true` so their text stays
  * readable at light theme. Everything else leaves it false and gets theme-aware colors.
  */
 val LocalForceDarkText = staticCompositionLocalOf { false }
+
+/** Settings › Interface › Text size, stored as the entry's name under [TEXT_SIZE_KEY]. */
+enum class TextSize(
+    val scale: Float,
+) {
+    SMALL(0.9f),
+    DEFAULT(1f),
+    LARGE(1.1f),
+}
+
+const val TEXT_SIZE_KEY = "text_size"
+
+fun String?.toTextSize(): TextSize = TextSize.entries.firstOrNull { it.name == this } ?: TextSize.DEFAULT
+
+/**
+ * How much larger or smaller than the default the app's text is, on top of the device's own font size.
+ * Provided by [AppTheme], and by the Desktop mini player window, which sits outside it. [typo] applies it;
+ * a size written without [typo] takes it through [scaledSp].
+ */
+val LocalTextScale = staticCompositionLocalOf { 1f }
+
+/** A text size of its own, not one of [typo]'s, that still follows the Text size setting. */
+@Composable
+@ReadOnlyComposable
+fun scaledSp(size: Number): TextUnit = (size.toFloat() * LocalTextScale.current).sp
+
+/** Every role, the few [typo] leaves at Material's own sizes (buttons' labelLarge among them) included. */
+private fun Typography.scaled(scale: Float): Typography =
+    if (scale == 1f) {
+        this
+    } else {
+        Typography(
+            displayLarge = displayLarge.scaled(scale),
+            displayMedium = displayMedium.scaled(scale),
+            displaySmall = displaySmall.scaled(scale),
+            headlineLarge = headlineLarge.scaled(scale),
+            headlineMedium = headlineMedium.scaled(scale),
+            headlineSmall = headlineSmall.scaled(scale),
+            titleLarge = titleLarge.scaled(scale),
+            titleMedium = titleMedium.scaled(scale),
+            titleSmall = titleSmall.scaled(scale),
+            bodyLarge = bodyLarge.scaled(scale),
+            bodyMedium = bodyMedium.scaled(scale),
+            bodySmall = bodySmall.scaled(scale),
+            labelLarge = labelLarge.scaled(scale),
+            labelMedium = labelMedium.scaled(scale),
+            labelSmall = labelSmall.scaled(scale),
+        )
+    }
+
+private fun TextStyle.scaled(scale: Float): TextStyle =
+    copy(fontSize = fontSize * scale, lineHeight = if (lineHeight.isSpecified) lineHeight * scale else lineHeight)
 
 @Composable
 fun typo(
@@ -156,5 +222,5 @@ fun typo(
                 ),
             // ...
         )
-    return typo
+    return typo.scaled(LocalTextScale.current)
 }

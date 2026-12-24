@@ -59,6 +59,7 @@ import multiplatform.network.cmptoast.ToastGravity
 import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.getString
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.theme.SheetTheme
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.utils.UserLrcMark
 import com.maxrave.simpmusic.utils.UserLrcProblem
@@ -99,6 +100,7 @@ fun AddLyricsSheet(
     onSave: (Lyrics) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    SheetTheme {
     val colors = rememberSurfaceDarkColors()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -165,10 +167,9 @@ fun AddLyricsSheet(
                     .fillMaxSize()
                     .padding(top = with(localDensity) { WindowInsets.statusBars.getTop(localDensity).toDp() }),
         ) {
-            Card(
+                SheetSurface(
+                    sheetState = sheetState,
                 modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
-                colors = CardDefaults.cardColors().copy(containerColor = colors.container),
             ) {
                 Column(
                     Modifier
@@ -302,6 +303,7 @@ fun AddLyricsSheet(
             }
         }
     }
+}
 }
 
 @Composable

@@ -2,10 +2,9 @@ package com.maxrave.simpmusic.utils
 
 import com.maxrave.domain.manager.DataStoreManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import java.net.InetSocketAddress
-import java.net.Socket
 
 /** The proxy the user turned on, as "host:port", when nothing answers on that address. */
 data class UnreachableProxy(
@@ -33,11 +32,16 @@ suspend fun findUnreachableProxy(dataStoreManager: DataStoreManager): Unreachabl
     if (host.isEmpty() || port !in 1..65535) return UnreachableProxy(address)
     val reachable =
         withContext(Dispatchers.IO) {
-            runCatching {
-                Socket().use { it.connect(InetSocketAddress(host, port), PROXY_CHECK_TIMEOUT_MS) }
-            }.isSuccess
+            canConnectTcp(host, port, PROXY_CHECK_TIMEOUT_MS)
         }
     return if (reachable) null else UnreachableProxy(address)
 }
 
 private const val PROXY_CHECK_TIMEOUT_MS = 3_000
+
+/** Whether a TCP connection to [host]:[port] opens within [timeoutMs]. */
+internal expect fun canConnectTcp(
+    host: String,
+    port: Int,
+    timeoutMs: Int,
+): Boolean

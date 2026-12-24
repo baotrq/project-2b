@@ -69,7 +69,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.manager.DataStoreManager
@@ -92,12 +91,15 @@ import com.maxrave.simpmusic.ui.icon.SkipNext
 import com.maxrave.simpmusic.ui.icon.SkipPrevious
 import com.maxrave.simpmusic.ui.icon.VolumeOff
 import com.maxrave.simpmusic.ui.icon.VolumeUp
+import com.maxrave.simpmusic.ui.theme.ArtworkShape
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.NowPlayingScreenData
 import com.maxrave.simpmusic.viewModel.UIEvent
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
+import androidx.compose.ui.unit.sp
 
 @Composable
 private fun MiniPlayerSeekBar(
@@ -317,7 +319,7 @@ fun MediumMiniLayout(
                             Modifier
                                 .size(48.dp)
                                 .scale(artworkScale)
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(ArtworkShape)
                                 .hoverable(artworkInteractionSource),
                     )
 
@@ -470,7 +472,7 @@ fun MediumMiniLayout(
                                     color = Color.White.copy(alpha = 0.9f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    fontSize = 11.sp,
+                                    fontSize = scaledSp(11),
                                 )
                             }
                         }
@@ -540,7 +542,7 @@ fun SquareMiniLayout(
                         .weight(1f)
                         .fillMaxWidth(0.85f)
                         .scale(artworkScale)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(ArtworkShape)
                         .hoverable(artworkInteractionSource),
             )
 
@@ -557,7 +559,7 @@ fun SquareMiniLayout(
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    fontSize = 16.sp,
+                    fontSize = scaledSp(16),
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -566,7 +568,7 @@ fun SquareMiniLayout(
                     color = Color.White.copy(alpha = 0.7f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    fontSize = 13.sp,
+                    fontSize = scaledSp(13),
                 )
             }
 
@@ -618,7 +620,7 @@ fun SquareMiniLayout(
                             color = Color.White.copy(alpha = 0.9f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            fontSize = 12.sp,
+                            fontSize = scaledSp(12),
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                     }
@@ -742,13 +744,13 @@ fun EmptyMiniPlayerState() {
         ) {
             Text(
                 text = "No track playing",
-                style = typo().bodyMedium.copy(fontSize = 13.sp),
+                style = typo().bodyMedium.copy(fontSize = scaledSp(13)),
                 color = Color.White.copy(alpha = 0.6f),
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Play something to see controls",
-                style = typo().bodySmall.copy(fontSize = 11.sp),
+                style = typo().bodySmall.copy(fontSize = scaledSp(11)),
                 color = Color.White.copy(alpha = 0.4f),
             )
         }
@@ -841,7 +843,7 @@ internal fun ExpandedMiniLayout(
                             color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            fontSize = 15.sp,
+                            fontSize = scaledSp(15),
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.2).sp,
                             modifier = Modifier.weight(1f, fill = false),
@@ -861,7 +863,7 @@ internal fun ExpandedMiniLayout(
                         color = Color.White.copy(alpha = 0.7f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        fontSize = 11.sp,
+                        fontSize = scaledSp(11),
                     )
                     // One slot, so the bar is the same height whichever of the two it shows.
                     Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.CenterStart) {
