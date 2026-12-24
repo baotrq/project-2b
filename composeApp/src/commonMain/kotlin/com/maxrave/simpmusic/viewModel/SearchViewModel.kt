@@ -19,7 +19,6 @@ import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.toQueryList
 import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
-import com.maxrave.simpmusic.extension.normalizeNfd
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +29,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.Normalizer
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import simpmusic.composeapp.generated.resources.Res
@@ -378,10 +378,8 @@ internal fun mergeByMatch(
 }
 
 private fun searchWords(text: String): Set<String> =
-    text
-        .lowercase()
-        .replace('đ', 'd')
-        .normalizeNfd()
+    Normalizer
+        .normalize(text.lowercase().replace('đ', 'd'), Normalizer.Form.NFD)
         .replace(Regex("\\p{Mn}+"), "")
         .split(Regex("[^\\p{L}\\p{N}]+"))
         .filter { it.isNotEmpty() }

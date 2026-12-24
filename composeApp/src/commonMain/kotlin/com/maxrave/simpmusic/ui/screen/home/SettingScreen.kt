@@ -277,13 +277,14 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.format
 import kotlinx.datetime.format.FormatStringsInDatetimeFormats
 import kotlinx.datetime.format.byUnicodePattern
@@ -757,7 +758,10 @@ fun SettingScreen(
                 return@derivedStateOf runBlocking {
                     getString(
                         Res.string.last_checked_at,
-                        formatEpochMillis(lastCheckLong),
+                        DateTimeFormatter
+                            .ofPattern("yyyy-MM-dd HH:mm:ss")
+                            .withZone(ZoneId.systemDefault())
+                            .format(Instant.ofEpochMilli(lastCheckLong)),
                     )
                 }
             }
@@ -2819,7 +2823,10 @@ fun SettingScreen(
                                         if (autoBackupLastTime == 0L) {
                                             stringResource(Res.string.never)
                                         } else {
-                                            formatEpochMillis(autoBackupLastTime)
+                                            DateTimeFormatter
+                                                .ofPattern("yyyy-MM-dd HH:mm:ss")
+                                                .withZone(ZoneId.systemDefault())
+                                                .format(Instant.ofEpochMilli(autoBackupLastTime))
                                         },
                                 )
                             }
@@ -3747,14 +3754,6 @@ fun SettingScreen(
  * The page's toolbar. Drawn twice, the way Playlist and Artist draw theirs: once inside the list,
  * where it scrolls away with the content, and once pinned above it.
  */
-/** `yyyy-MM-dd HH:mm:ss` in the device's time zone. */
-@OptIn(FormatStringsInDatetimeFormats::class)
-private fun formatEpochMillis(epochMillis: Long): String =
-    kotlin.time.Instant
-        .fromEpochMilliseconds(epochMillis)
-        .toLocalDateTime(TimeZone.currentSystemDefault())
-        .format(LocalDateTime.Format { byUnicodePattern("yyyy-MM-dd HH:mm:ss") })
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingTopBar(

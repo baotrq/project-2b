@@ -157,7 +157,6 @@ import kotlinx.datetime.format
 import kotlinx.datetime.format.MonthNames
 import kotlinx.datetime.format.char
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -286,14 +285,14 @@ fun App(
                 .map { it.isPlaying }
                 .distinctUntilChanged()
                 .drop(1)
-                .collect { playing -> if (!playing) playbackStoppedAt = Clock.System.now().toEpochMilliseconds() }
+                .collect { playing -> if (!playing) playbackStoppedAt = System.currentTimeMillis() }
         }
         BaseViewModel.nowPlayingOpenRequests.collect { tappedLoadedSong ->
             // Loading a new queue stops the old song first, so a song that stopped a moment ago still
             // counts as playing.
             val nothingPlaying =
                 !viewModel.controllerState.value.isPlaying &&
-                    Clock.System.now().toEpochMilliseconds() - playbackStoppedAt > DESKTOP_RECENTLY_PLAYING_MS
+                    System.currentTimeMillis() - playbackStoppedAt > DESKTOP_RECENTLY_PLAYING_MS
             if (!latestIsDesktopShell) {
                 isShowNowPlaylistScreen = true
             } else if (tappedLoadedSong || nothingPlaying) {

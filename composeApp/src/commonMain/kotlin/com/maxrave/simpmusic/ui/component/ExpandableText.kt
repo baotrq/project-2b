@@ -73,7 +73,7 @@ fun ExpandableText(
                                 text
                                     .substring(startIndex = 0, endIndex = lastCharIndex)
                                     .dropLast(showMoreText.length)
-                                    .dropLastWhile { it.isWhitespace() || it == '.' }
+                                    .dropLastWhile { Character.isWhitespace(it) || it == '.' }
                             append(adjustText)
                             withStyle(style = showMoreStyle) { append(showMoreText) }
                         }

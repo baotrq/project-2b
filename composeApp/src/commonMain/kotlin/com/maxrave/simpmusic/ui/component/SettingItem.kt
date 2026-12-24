@@ -36,13 +36,13 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.maxrave.simpmusic.extension.normalizeNfd
 import com.maxrave.simpmusic.extension.greyScale
 import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.LocalDesktopShell
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.typo
+import java.text.Normalizer
 
 @Composable
 fun SettingItem(
@@ -299,9 +299,8 @@ val LocalSettingSearch = compositionLocalOf { "" }
 
 /** Lower case, accents dropped and đ read as d, so typing "loi bai hat" finds "Lời bài hát". */
 fun searchKey(text: String): String =
-    text
-        .lowercase()
-        .normalizeNfd()
+    Normalizer
+        .normalize(text.lowercase(), Normalizer.Form.NFD)
         .replace(CombiningMarks, "")
         .replace('đ', 'd')
 

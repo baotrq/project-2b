@@ -8,11 +8,8 @@ sealed class Platform {
     fun osName(): String = when (this) {
         Android -> "android"
         iOS -> "iOS"
-        Desktop -> jvmOsName()
+        Desktop -> System.getProperty("os.name") ?: "jvm"
     }
 }
 
 expect fun getPlatform(): Platform
-
-/** The JVM `os.name` (Desktop); only read for [Platform.Desktop]. */
-expect fun jvmOsName(): String

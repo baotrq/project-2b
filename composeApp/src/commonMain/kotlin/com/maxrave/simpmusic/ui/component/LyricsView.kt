@@ -100,6 +100,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
+import java.text.Bidi
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sqrt
@@ -1176,9 +1177,11 @@ private fun AnimatedWord(
 ) {
     val wordBidi =
         remember(word, lineDirection) {
-            BidiText(word, defaultRtl = lineDirection == LayoutDirection.Rtl)
+            val fallback =
+                if (lineDirection == LayoutDirection.Rtl) Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT else Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT
+            Bidi(word, fallback)
         }
-    val wordDirection = if (wordBidi.baseIsLeftToRight) TextDirection.Ltr else TextDirection.Rtl
+    val wordDirection = if (wordBidi.baseIsLeftToRight()) TextDirection.Ltr else TextDirection.Rtl
     val style =
         typo().headlineLarge.copy(
             fontSize = customFontSize ?: typo().headlineLarge.fontSize,

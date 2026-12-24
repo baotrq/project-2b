@@ -14,14 +14,12 @@ import coil3.request.SuccessResult
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlin.time.Clock
-import kotlin.uuid.Uuid
+import java.util.UUID
 
 /**
  * HTTP(S) images use cache for 24 hours, then try the network with stale-cache fallback.
@@ -33,7 +31,7 @@ import kotlin.uuid.Uuid
  */
 class NetworkFirstInterceptor(
     ttlMillis: Long = 24L * 60 * 60 * 1000,
-    private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val nowMillis: () -> Long = { System.currentTimeMillis() },
     /** Asked on every request, so a setting can change the TTL without rebuilding the loader (Car mode). */
     private val currentTtlMillis: () -> Long = { ttlMillis },
     private val imageLoader: () -> ImageLoader,
@@ -111,7 +109,7 @@ class NetworkFirstInterceptor(
 
         // Keep a successfully decoded stale image alive while refreshing. A failed refresh can
         // return it even if another request evicts its disk entry in the meantime.
-        val temporaryKey = "coil-network-first:${Uuid.random()}"
+        val temporaryKey = "coil-network-first:${UUID.randomUUID()}"
         val networkRequest = request.newBuilder()
             .memoryCachePolicy(if (request.memoryCachePolicy.writeEnabled) CachePolicy.WRITE_ONLY else CachePolicy.DISABLED)
             .diskCachePolicy(if (request.diskCachePolicy.writeEnabled) CachePolicy.WRITE_ONLY else CachePolicy.DISABLED)

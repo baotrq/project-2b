@@ -91,11 +91,8 @@ import com.maxrave.simpmusic.utils.isEnglishOrVietnamese
 import com.maxrave.simpmusic.utils.shownPromoIds
 import com.maxrave.simpmusic.utils.withShownPromo
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
-import okio.FileSystem
-import okio.Path.Companion.toPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -141,6 +138,7 @@ import simpmusic.composeapp.generated.resources.removed_from_youtube_liked
 import simpmusic.composeapp.generated.resources.shared
 import simpmusic.composeapp.generated.resources.updated
 import simpmusic.composeapp.generated.resources.vote_submitted
+import java.io.FileOutputStream
 import kotlin.math.abs
 import kotlin.reflect.KClass
 import kotlin.time.Clock
@@ -1441,7 +1439,7 @@ class SharedViewModel(
         viewModelScope.launch {
             dataStoreManager.putString(
                 "CheckForUpdateAt",
-                Clock.System.now().toEpochMilliseconds().toString(),
+                System.currentTimeMillis().toString(),
             )
             // Fork: always upstream's GitHub releases — the check only tells me there is something new to merge.
             updateRepository.checkForGithubReleaseUpdate().collectLatest { response ->
@@ -2542,7 +2540,9 @@ class SharedViewModel(
             nowPlayingState.value?.track?.let { track ->
                 val bytesArray = bitmap.toByteArray()
                 try {
-                    FileSystem.SYSTEM.write("$path.jpg".toPath()) { write(checkNotNull(bytesArray)) }
+                    val fileOutputStream = FileOutputStream("$path.jpg")
+                    fileOutputStream.write(bytesArray)
+                    fileOutputStream.close()
                     Logger.d(tag, "Thumbnail saved to $path.jpg")
                 } catch (e: Exception) {
                     throw RuntimeException(e)

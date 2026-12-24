@@ -11,11 +11,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
+import java.text.Bidi
 
 @Composable
 internal fun rememberLyricLayoutDirection(text: String): LayoutDirection =
     remember(text) {
-        if (BidiText(text, defaultRtl = false).baseIsLeftToRight) LayoutDirection.Ltr else LayoutDirection.Rtl
+        if (Bidi(text, Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT).baseIsLeftToRight()) LayoutDirection.Ltr else LayoutDirection.Rtl
     }
 
 /**

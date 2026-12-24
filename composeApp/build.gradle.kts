@@ -57,16 +57,15 @@ kotlin {
         }
     }
 
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64(),
-    ).forEach { iosTarget ->
-        iosTarget.compilerOptions.freeCompilerArgs.add("-opt-in=kotlinx.cinterop.ExperimentalForeignApi")
-        iosTarget.binaries.framework {
-            baseName = "ComposeApp"
-            isStatic = true
-        }
-    }
+//    listOf(
+//        iosArm64(),
+//        iosSimulatorArm64()
+//    ).forEach { iosTarget ->
+//        iosTarget.binaries.framework {
+//            baseName = "ComposeApp"
+//            isStatic = true
+//        }
+//    }
 
     jvm()
 
@@ -76,15 +75,9 @@ kotlin {
             val koinBom = project.dependencies.platform(libs.koin.bom)
             implementation(composeBom)
             implementation(koinBom)
+            implementation(libs.commons.io)
         }
         androidMain.dependencies {
-            implementation(libs.commons.io)
-            api(libs.coil.network.okhttp)
-            // The androidx artifact has no iOS variant; the JetBrains one in commonMain covers iOS.
-            implementation(libs.ui.tooling.preview)
-            // QR codes are drawn from zxing on Android and Desktop; iOS has no QR yet.
-            implementation(libs.zxing.core)
-
             api(project.dependencies.platform(libs.koin.bom))
             api(libs.koin.android)
             implementation(libs.koin.androidx.compose)
@@ -125,6 +118,9 @@ kotlin {
             implementation(libs.androidx.webkit)
         }
         commonMain.dependencies {
+            // QR codes: drawn on both platforms (login sync, sync setup), read by the Android scanner.
+            // commonMain targets only Android and JVM, so a JVM library is fine here.
+            implementation(libs.zxing.core)
             implementation(libs.runtime)
             implementation(libs.foundation)
             implementation(libs.compose.material3)
@@ -137,6 +133,8 @@ kotlin {
             // Compose
             implementation(libs.compose.material3.adaptive)
             implementation(libs.compose.material.ripple)
+
+            implementation(libs.ui.tooling.preview)
 
             // Other module
             api(projects.common)
@@ -160,6 +158,7 @@ kotlin {
 
             // Coil
             api(libs.coil.compose)
+            api(libs.coil.network.okhttp)
             api(libs.kmpalette.core)
             api(libs.kmpalette.network)
             implementation(libs.materialkolor)
@@ -199,15 +198,7 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
-        iosMain.dependencies {
-            api(libs.coil.network.ktor3)
-            implementation(libs.ktor.client.darwin)
-        }
         jvmMain.dependencies {
-            implementation(libs.commons.io)
-            api(libs.coil.network.okhttp)
-            implementation(libs.ui.tooling.preview)
-            implementation(libs.zxing.core)
             // Desktop app entry (main.kt), jpackage/Conveyor
             // packaging, and tray icon live in :desktopApp per the
             // JetBrains 2026 KMP default structure. This module keeps the

@@ -2,7 +2,6 @@
 
 package com.maxrave.simpmusic.ui.screen.player.content
 
-import com.maxrave.simpmusic.extension.formatGrouped
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.ui.screen.player.content.nhacnheo.AppleMusicAnimatedArtworkPage
 import androidx.compose.animation.Animatable
@@ -1623,7 +1622,7 @@ fun NowPlayingContentSpotify(
                                         text =
                                             stringResource(
                                                 Res.string.view_count,
-                                                formatGrouped(state.screenData.songInfoData?.viewCount),
+                                                "%,d".format(state.screenData.songInfoData?.viewCount),
                                             ),
                                         style = typo().labelMedium,
                                         color = Color.White,

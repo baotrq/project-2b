@@ -50,8 +50,3 @@ sentry.properties
 
 # Fork: the release signing key. Never commit it.
 bao.keystore
-
-# iOS
-iosApp/**/xcuserdata/
-*.xcuserstate
-/build/ios-derived/
