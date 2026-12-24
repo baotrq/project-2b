@@ -112,6 +112,7 @@ import com.eygraber.uri.Uri
 import com.maxrave.common.CHART_SUPPORTED_COUNTRY
 import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
 import com.maxrave.domain.data.model.intent.GenericIntent
@@ -337,6 +338,7 @@ fun HomeScreen(
     val moodMomentAndGenre by viewModel.exploreMoodItem.collectAsStateWithLifecycle()
     val chartLoading by viewModel.loadingChart.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
+    val offlineOnly by viewModel.offlineOnly.collectAsStateWithLifecycle()
     val regionChart by viewModel.regionCodeChart.collectAsStateWithLifecycle()
     val reloadDestination by sharedViewModel.reloadDestination.collectAsStateWithLifecycle()
     val pullToRefreshState = rememberPullToRefreshState()
@@ -643,11 +645,15 @@ fun HomeScreen(
         }
     }
     promoBanner?.takeIf { it == promoClearFor && !promoBlocked }?.let { banner ->
-        LaunchedEffect(banner.id) { Logger.i("Promo", "On screen: ${banner.id}") }
+        LaunchedEffect(banner.id) {
+            Logger.i("Promo", "On screen: ${banner.id}")
+            Telemetry.event("promo", "id" to banner.id, "action" to "shown")
+        }
         PromoBanner(
             banner = banner,
             onOpen = {
                 Logger.i("Promo", "Opened ${banner.id}: ${banner.link}")
+                Telemetry.event("promo", "id" to banner.id, "action" to "opened")
                 promoBanner = null
                 sharedViewModel.markPromoShown(banner.id)
                 val link = banner.link
@@ -668,6 +674,7 @@ fun HomeScreen(
             },
             onClose = {
                 Logger.i("Promo", "Closed ${banner.id}")
+                Telemetry.event("promo", "id" to banner.id, "action" to "closed")
                 promoBanner = null
                 sharedViewModel.markPromoShown(banner.id)
             },
@@ -769,11 +776,12 @@ fun HomeScreen(
                 )
             },
         ) {
-            Crossfade(targetState = loading, label = "Home Shimmer") { loading ->
+            Crossfade(targetState = loading && !offlineOnly, label = "Home Shimmer") { loading ->
                 if (!loading) {
-                    if (homeData.isEmpty()) {
+                    if (homeData.isEmpty() || offlineOnly) {
                         OfflineErrorState(
-                            onRetry = onRefresh,
+                            offlineOnly = offlineOnly,
+                            onRetry = if (offlineOnly) viewModel::turnOffOfflineOnly else onRefresh,
                             onOpenDownloaded = {
                                 navController.navigate(
                                     LibraryDynamicPlaylistDestination(
@@ -1457,7 +1465,7 @@ fun QuickPicks(
 
     // Quick picks draws its own header, and its 8dp around the block and 5dp around the title are
     // gaps no other shelf has: on Android they stood it 8dp further off the shelf above than the rest.
-    val compact = getPlatform() == Platform.Android
+    val compact = getPlatform() != Platform.Desktop
     Column(
         Modifier
             .padding(vertical = if (compact) 0.dp else 8.dp)

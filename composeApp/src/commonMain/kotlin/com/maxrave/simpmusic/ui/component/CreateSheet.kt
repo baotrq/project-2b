@@ -242,7 +242,7 @@ private fun CreateSheet(
 }
 
 @Composable
-private fun CreateRow(
+internal fun CreateRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
@@ -275,7 +275,7 @@ private fun CreateRow(
 }
 
 @Composable
-private fun SheetHandle() {
+internal fun SheetHandle() {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(modifier = Modifier.height(5.dp))

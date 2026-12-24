@@ -91,9 +91,9 @@ object SongLyricsSync {
     suspend fun pull(
         videoId: String,
         dataStore: DataStoreManager,
-    ) {
+    ): Boolean {
         val remote = fetch(videoId)
-        if (!remote.reached) return
+        if (!remote.reached) return false
         val local = dataStore.getString(syncedAtKey(videoId)).first()?.toLongOrNull()
         val state = remote.state
         if (state == null) {
@@ -108,9 +108,9 @@ object SongLyricsSync {
             ) {
                 push(videoId, dataStore)
             }
-            return
+            return false
         }
-        if (state.updatedAt <= (local ?: 0L)) return
+        if (state.updatedAt <= (local ?: 0L)) return false
         withContext(Dispatchers.IO) {
             when {
                 state.lyrics != null -> CustomLyrics.write(videoId, state.lyrics)
@@ -123,6 +123,7 @@ object SongLyricsSync {
         Logger.i(TAG, "Took the lyrics fixes for $videoId from another device")
         // The server lost (or never had) lyrics this device still holds: put them back.
         if (state.lyrics == null && !state.lyricsRemoved && CustomLyrics.exists(videoId)) push(videoId, dataStore)
+        return true
     }
 
     /**

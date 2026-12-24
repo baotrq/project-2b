@@ -62,7 +62,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -79,6 +78,7 @@ import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.extension.currentTimeMillisNow
 import com.maxrave.simpmusic.expect.Orientation
 import com.maxrave.simpmusic.expect.currentOrientation
 import com.maxrave.simpmusic.expect.openUrl
@@ -88,7 +88,6 @@ import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberDesktopModeScale
 import com.maxrave.simpmusic.extension.copy
-import com.maxrave.simpmusic.extension.rememberTitleMarqueeSetting
 import com.maxrave.simpmusic.playbacksync.SettingsSync
 import com.maxrave.simpmusic.ui.component.AppBottomNavigationBar
 import com.maxrave.simpmusic.ui.component.AppNavigationRail
@@ -96,6 +95,7 @@ import com.maxrave.simpmusic.ui.component.DesktopSidebar
 import com.maxrave.simpmusic.ui.component.LiquidGlassAppBottomNavigationBar
 import com.maxrave.simpmusic.ui.component.InWindowNowPlayingSheet
 import com.maxrave.simpmusic.ui.component.MiniPlayerAnchor
+import com.maxrave.simpmusic.ui.component.LiquidGlassLook
 import com.maxrave.simpmusic.ui.component.LocalAppDialogOpen
 import com.maxrave.simpmusic.ui.component.LocalNowPlayingOpen
 import com.maxrave.simpmusic.ui.component.LocalUserStarted
@@ -104,6 +104,7 @@ import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
+import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.WrappedDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
@@ -121,14 +122,21 @@ import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreen
 import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreenContent
 import com.maxrave.simpmusic.ui.theme.AppTheme
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
+import com.maxrave.simpmusic.ui.theme.TextSize
 import com.maxrave.simpmusic.ui.theme.desktopPanelDark
 import com.maxrave.simpmusic.ui.theme.desktopWindowDark
 import com.maxrave.simpmusic.ui.theme.desktopWindowLight
 import com.maxrave.simpmusic.ui.theme.fontFamily
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
+import com.maxrave.simpmusic.utils.LISTEN_TOGETHER_APP_PATH
 import com.maxrave.simpmusic.utils.VersionManager
+import com.maxrave.simpmusic.utils.usageScreenName
+import com.maxrave.domain.utils.Telemetry
+import androidx.navigation.toRoute
 import com.maxrave.simpmusic.utils.isAppLinkAvailable
 import com.maxrave.simpmusic.utils.libraryTabOf
+import com.maxrave.simpmusic.utils.normalizedRoomCode
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import com.mikepenz.markdown.m3.Markdown
@@ -219,6 +227,11 @@ fun App(
 
     val isLiquidGlassEnabled by viewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val titleMarquee by viewModel.getTitleMarquee().collectAsStateWithLifecycle(true)
+    val liquidGlassTint by viewModel.getLiquidGlassTint().collectAsStateWithLifecycle(LiquidGlassLook.DEFAULT)
+    // Keyed on the stored value only: the Settings slider writes LiquidGlassLook live while dragged,
+    // and an App recomposition meanwhile must not snap it back to what is stored.
+    LaunchedEffect(liquidGlassTint) { LiquidGlassLook.tint = liquidGlassTint }
+    val textSize by viewModel.getTextSize().collectAsStateWithLifecycle(TextSize.DEFAULT)
     // Analytics only makes sense with local tracking on, so its tab follows that setting.
     val isLocalTrackingEnabled by viewModel.getLocalTrackingEnabled().collectAsStateWithLifecycle(DataStoreManager.FALSE)
     val showAnalyticsTab = isLocalTrackingEnabled == TRUE
@@ -294,14 +307,14 @@ fun App(
                 .map { it.isPlaying }
                 .distinctUntilChanged()
                 .drop(1)
-                .collect { playing -> if (!playing) playbackStoppedAt = System.currentTimeMillis() }
+                .collect { playing -> if (!playing) playbackStoppedAt = currentTimeMillisNow() }
         }
         BaseViewModel.nowPlayingOpenRequests.collect { tappedLoadedSong ->
             // Loading a new queue stops the old song first, so a song that stopped a moment ago still
             // counts as playing.
             val nothingPlaying =
                 !viewModel.controllerState.value.isPlaying &&
-                    System.currentTimeMillis() - playbackStoppedAt > DESKTOP_RECENTLY_PLAYING_MS
+                    currentTimeMillisNow() - playbackStoppedAt > DESKTOP_RECENTLY_PLAYING_MS
             if (!latestIsDesktopShell) {
                 isShowNowPlaylistScreen = true
             } else if (tappedLoadedSong || nothingPlaying) {
@@ -319,6 +332,10 @@ fun App(
         val data = intent.data
         Logger.d("MainActivity", "onCreate: $data")
         if (data != null) {
+            // A link that launched the app can get here before NavHost, composed further down, has
+            // set its graph, and navigating then throws. Wait here, before any setIntent(null):
+            // clearing the intent changes this effect's key and would cancel the wait.
+            navController.currentBackStackEntryFlow.first()
             if (data.scheme == "simpmusic" && data.host == "notification") {
                 viewModel.setIntent(null)
                 navController.navigate(
@@ -458,6 +475,18 @@ fun App(
                     // the whole job: WearPhoneLink holds the request and plays it once the player
                     // service is up, so there is nothing to navigate to.
                     "wear" -> Unit
+                    // simpmusic://listen-together?code=ROOMCODE — a room's QR code, read by the phone's
+                    // camera app. It only fills in the form: joining a room stays the user's tap.
+                    LISTEN_TOGETHER_APP_PATH -> {
+                        val roomCode = normalizedRoomCode(data.getQueryParameter("code"))
+                        if (roomCode != null) {
+                            viewModel.requestListenTogetherRoom(roomCode)
+                            // Single top: already on Listen Together, that screen takes the request.
+                            navController.navigate(ListenTogetherDestination) { launchSingleTop = true }
+                        } else {
+                            viewModel.makeToast(getString(Res.string.this_link_is_not_supported))
+                        }
+                    }
 
                     // simpmusic://recognize — the Quick Settings tile (Android only): Search with the
                     // song recognition sheet open.
@@ -552,6 +581,15 @@ fun App(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     LaunchedEffect(navBackStackEntry) {
         Logger.d("MainActivity", "Current destination: ${navBackStackEntry?.destination?.route}")
+        navBackStackEntry?.let { entry ->
+            val libraryList =
+                if (entry.destination.hasRoute(LibraryDynamicPlaylistDestination::class)) {
+                    entry.toRoute<LibraryDynamicPlaylistDestination>().type
+                } else {
+                    null
+                }
+            usageScreenName(entry.destination.route, libraryList)?.let { Telemetry.event("screen", "screen" to it) }
+        }
         if (navBackStackEntry?.destination?.route?.contains("FullscreenDestination") == true) {
             isShowNowPlaylistScreen = false
         }
@@ -609,13 +647,13 @@ fun App(
     // bottom bar. Bar phones never get here: they stay in portrait (applyPhoneOrientationLock).
     val useNavigationRail = isTablet
 
-    val titleMarquee by rememberTitleMarqueeSetting()
     AppTheme(
         themeMode = themeMode,
         // The setting governs Desktop too, the same as Android: off, every glass surface draws flat.
         liquidGlassEnabled = isLiquidGlassEnabled == TRUE,
         titleMarquee = titleMarquee,
         desktopShell = isDesktopShell,
+        textSize = textSize,
     ) {
         if (!isOfficialBuild) {
             UnofficialBuildScreen()
@@ -683,15 +721,16 @@ fun App(
                         // Fork: stays up under the player (drawn in-window, on top of it), so the player
                         // shrinks back onto a bar already in place instead of the bar popping in after.
                         isNavBarVisible,
-                        enter = if (getPlatform() == Platform.Android) EnterTransition.None else fadeIn() + slideInHorizontally(),
-                        exit = if (getPlatform() == Platform.Android) ExitTransition.None else fadeOut(),
+                        enter = if (getPlatform() != Platform.Desktop) EnterTransition.None else fadeIn() + slideInHorizontally(),
+                        exit = if (getPlatform() != Platform.Desktop) ExitTransition.None else fadeOut(),
                     ) {
-                        // On Android both materials go through the folding bar, which draws the mini
-                        // player itself. Desktop keeps the always-open flat bar under its own one.
-                        val useFoldingBar = getPlatform() == Platform.Android || isLiquidGlassEnabled == TRUE
+                        // On phones both materials go through the folding bar, which draws the mini player
+                        // itself. Desktop has no folding bar, glass or not: it keeps the always-open flat bar
+                        // under its own mini player.
+                        val useFoldingBar = getPlatform() == Platform.Android || getPlatform() == Platform.iOS
                         Column {
                             AnimatedVisibility(
-                                isShowMiniPlayer && !useFoldingBar && isLiquidGlassEnabled == DataStoreManager.FALSE,
+                                isShowMiniPlayer && !useFoldingBar,
                                 enter = fadeIn() + slideInHorizontally(),
                                 exit = fadeOut(),
                             ) {
@@ -761,6 +800,10 @@ fun App(
                         ),
                 ) {
                     val tabletMiniPlayer: @Composable (Modifier) -> Unit = { modifier ->
+                        // Out of the tree at once when the window turns phone-sized, with no exit animation: the
+                        // Box around it starts recording the glass source in that same frame, and a capsule still
+                        // fading out inside it would draw a layer that contains itself until the stack runs out.
+                        if (isTablet) {
                         androidx.compose.animation.AnimatedVisibility(
                             visible = isShowMiniPlayer && isTablet && !isInFullscreen,
                             // Keeps to the centre of what the panel leaves free, and moves with it.
@@ -841,6 +884,7 @@ fun App(
                                     },
                             )
                         }
+                    }
                     }
                     Row(
                         Modifier.fillMaxSize(),
@@ -1250,7 +1294,7 @@ fun App(
                                             textLink =
                                                 TextLinkStyles(
                                                     SpanStyle(
-                                                        fontSize = 11.sp,
+                                                        fontSize = scaledSp(11),
                                                         fontWeight = FontWeight.Normal,
                                                         fontFamily = fontFamily(),
                                                         textDecoration = TextDecoration.Underline,
@@ -1353,7 +1397,7 @@ fun App(
         // over it. The phone's bottom sheet is a separate window, and in DeX that window
         // covered the app window's title bar — its X and minimise buttons with it.
         // Phones use it too: creating the sheet's window cost ~100ms before anything moved.
-        if ((inDesktopMode || getPlatform() == Platform.Android) && !isTabletLandscape && !isTabletShell) {
+        if ((inDesktopMode || getPlatform() != Platform.Desktop) && !isTabletLandscape && !isTabletShell) {
             // Also composed while a finger is on the mini player, built ahead of the tap, and while a
             // drag let go short of opening sinks back into the bar (see MiniPlayerAnchor).
             if (isShowNowPlaylistScreen || MiniPlayerAnchor.pressed || MiniPlayerAnchor.returning) {

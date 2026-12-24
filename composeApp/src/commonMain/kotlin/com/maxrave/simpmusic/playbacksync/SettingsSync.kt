@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -32,7 +33,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.koin.core.component.get
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
@@ -96,8 +97,8 @@ object SettingsSync : KoinComponent {
     /** Waiting on the server must never hold a translation up for long. */
     private const val TRANSLATION_FETCH_TIMEOUT_MS = 5_000L
 
-    private val dataStore: DataStoreManager by inject()
-    private val signIns: SignInSyncRepository by inject()
+    private val dataStore: DataStoreManager get() = get()
+    private val signIns: SignInSyncRepository get() = get()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
 
@@ -109,6 +110,8 @@ object SettingsSync : KoinComponent {
     private val firstPull = CompletableDeferred<Unit>()
 
     fun start() {
+        // As in PlaybackSync: an iOS restart starts this again over a new settings store.
+        scope.coroutineContext.cancelChildren()
         scope.launch { pull() }
         scope.launch {
             firstPull.await()

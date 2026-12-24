@@ -70,6 +70,7 @@ import com.maxrave.simpmusic.extension.rememberIsInPipMode
 import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.ui.component.AddLyricsSheet
+import com.maxrave.simpmusic.ui.component.FindLyricsSheet
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.ValueSlider
@@ -129,6 +130,7 @@ fun FullscreenPlayer(
     var showBottom by rememberSaveable { mutableStateOf(false) }
     // The song Add lyrics was opened for, as its id, title and artist; see NowPlayingScreen.
     var addLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    var findLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
     var isSliding by rememberSaveable {
         mutableStateOf(false)
     }
@@ -764,6 +766,11 @@ fun FullscreenPlayer(
                     navController = navController,
                     setSleepTimerEnable = true,
                     changeMainLyricsProviderEnable = true,
+                    onFindLyrics = {
+                        sharedViewModel.nowPlayingState.value?.songEntity?.let { song ->
+                            findLyricsFor = arrayListOf(song.videoId, song.title, song.artistName?.firstOrNull().orEmpty())
+                        }
+                    },
                     song = null,
                     // Fork: offered on every song, so wrong lyrics can be replaced too (saved as the song's own lyrics).
                     onAddLyrics = {
@@ -780,6 +787,15 @@ fun FullscreenPlayer(
                     artist = artist,
                     onSave = { lyrics -> sharedViewModel.saveUserLyrics(videoId, lyrics) },
                     onDismiss = { addLyricsFor = null },
+                )
+            }
+            findLyricsFor?.let { (videoId, title, artist) ->
+                FindLyricsSheet(
+                    videoId = videoId,
+                    songTitle = title,
+                    artist = artist,
+                    sharedViewModel = sharedViewModel,
+                    onDismiss = { findLyricsFor = null },
                 )
             }
         }

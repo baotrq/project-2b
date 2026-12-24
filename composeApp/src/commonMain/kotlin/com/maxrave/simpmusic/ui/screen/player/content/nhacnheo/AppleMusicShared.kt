@@ -48,7 +48,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -142,6 +141,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToLong
+import com.maxrave.simpmusic.ui.component.ValueSlider
 
 /** Which body the dock is currently showing. Held by the top-level Apple Music composable. */
 internal enum class AppleMusicView { MAIN, LYRICS, QUEUE }
@@ -808,7 +808,7 @@ internal fun AppleMusicThinSlider(
         label = "appleMusicSliderInflate",
     )
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-        Slider(
+        ValueSlider(
             value = value,
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
@@ -903,56 +903,52 @@ internal fun AppleMusicTimesRow(
                 textAlign = TextAlign.Right,
             )
         }
-        // ONE slot holding two alternatives — and both of them stay composed, swapping on alpha
-        // rather than on presence. AnimatedVisibility removes its content from the LAYOUT, so the
-        // slot would take the height of whichever state was up, and with NEITHER showing (no
-        // quality known, not crossfading) it would collapse to nothing — every swap resizing this
-        // row and shoving the transport below it. Holding both keeps the height fixed. The
-        // cross-fade looks identical — alpha is what fadeIn/fadeOut animated anyway.
+        // The "Crossfading" word takes the middle while two songs mix, at the times' own text height.
         Box(contentAlignment = Alignment.Center) {
-            // Sweep head for the "Crossfading" shimmer, 0..1. Runs UNCONDITIONALLY — put behind the
-            // crossfade check it would restart from zero every time the label appears, which is the
-            // same reason the other two styles declare it outside their own visibility gate.
-            val sweepTransition = rememberInfiniteTransition(label = "appleMusicCrossfadeSweep")
-            val crossfadeSweep by sweepTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec =
-                    infiniteRepeatable(
-                        animation = tween(3200, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart,
-                    ),
-                label = "appleMusicSweepHead",
-            )
+            // Composed only while the label shows: a never-ending animation here redraws the whole
+            // control block every frame, and the phone runs hot.
             val crossfadeLabelAlpha by animateFloatAsState(
                 targetValue = if (state.timelineState.isCrossfading) 1f else 0f,
                 label = "appleMusicCrossfadeLabelAlpha",
             )
-            Box(modifier = Modifier.alpha(crossfadeLabelAlpha)) {
-                // Identical treatment to Classic and M3 Expressive: a highlight swept through the
-                // glyphs with a text brush — no overlay, no clipping.
-                val shimmerSpan = 140f
-                val shimmerHead = crossfadeSweep * (shimmerSpan * 3f) - shimmerSpan
-                val labelColor = typography.times.color
-                // Fork: a word picked per fade ("Mixing", "Cooking"…) in place of "Crossfading".
-                Text(
-                    text = rememberCrossfadeMixWord("${state.screenData.nowPlayingTitle}\u0000${state.screenData.artistName}"),
-                    style =
-                        typography.times.copy(
-                            brush =
-                                Brush.horizontalGradient(
-                                    0f to labelColor.copy(alpha = 0.45f),
-                                    // The sweep head is PURE white, not the resting label colour — that
-                                    // colour is an adaptive grey, and a grey gleam reads as no gleam.
-                                    0.5f to Color.White,
-                                    1f to labelColor.copy(alpha = 0.45f),
-                                    startX = shimmerHead,
-                                    endX = shimmerHead + shimmerSpan,
-                                    tileMode = TileMode.Clamp,
-                                ),
+            if (state.timelineState.isCrossfading || crossfadeLabelAlpha > 0f) {
+                val sweepTransition = rememberInfiniteTransition(label = "appleMusicCrossfadeSweep")
+                val crossfadeSweep by sweepTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec =
+                        infiniteRepeatable(
+                            animation = tween(3200, easing = LinearEasing),
+                            repeatMode = RepeatMode.Restart,
                         ),
-                    textAlign = TextAlign.Center,
+                    label = "appleMusicSweepHead",
                 )
+                Box(modifier = Modifier.alpha(crossfadeLabelAlpha)) {
+                    // Identical treatment to Classic and M3 Expressive: a highlight swept through the
+                    // glyphs with a text brush — no overlay, no clipping.
+                    val shimmerSpan = 140f
+                    val shimmerHead = crossfadeSweep * (shimmerSpan * 3f) - shimmerSpan
+                    val labelColor = typography.times.color
+                    // Fork: a word picked per fade ("Mixing", "Cooking"…) in place of "Crossfading".
+                    Text(
+                        text = rememberCrossfadeMixWord("${state.screenData.nowPlayingTitle}\u0000${state.screenData.artistName}"),
+                        style =
+                            typography.times.copy(
+                                brush =
+                                    Brush.horizontalGradient(
+                                        0f to labelColor.copy(alpha = 0.45f),
+                                        // The sweep head is PURE white, not the resting label colour — that
+                                        // colour is an adaptive grey, and a grey gleam reads as no gleam.
+                                        0.5f to Color.White,
+                                        1f to labelColor.copy(alpha = 0.45f),
+                                        startX = shimmerHead,
+                                        endX = shimmerHead + shimmerSpan,
+                                        tileMode = TileMode.Clamp,
+                                    ),
+                            ),
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
             // Fork: the "259 kbps · 44.1 kHz" quality line that shared this slot is gone.
         }
@@ -1183,8 +1179,9 @@ internal fun ColumnScope.AppleMusicPlaybackControls(
     // it visibly jumps. It also gives the bar a real 18dp touch target instead of 8.4dp.
     Box(modifier = Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) {
         AppleMusicThinSlider(
-            value = state.sliderValue / 100f,
-            activeColor = if (state.timelineState.isCrossfading) state.sliderTrackColor else AppleMusicTrackActive,
+            // While two songs mix, the old song's bar runs back to the new one's place.
+            value = state.sliderHandover.shown(state.sliderValue / 100f),
+            activeColor = AppleMusicTrackActive,
             onValueChange = { actions.onSliderChange(it * 100f) },
             onValueChangeFinished = actions.onSliderChangeFinished,
             modifier = Modifier.fillMaxWidth(),

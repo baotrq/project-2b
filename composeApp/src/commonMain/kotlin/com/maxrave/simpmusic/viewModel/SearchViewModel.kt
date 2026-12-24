@@ -19,7 +19,10 @@ import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.toQueryList
 import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.extension.normalizeNfd
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +32,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.text.Normalizer
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import simpmusic.composeapp.generated.resources.Res
@@ -200,23 +202,21 @@ class SearchViewModel(
      * how well they match the query.
      */
     fun searchSongs(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        startSearch(SearchType.SONGS) {
             val songs = async { searchRepository.getSearchDataSong(query).first() }
             val videos = async { searchRepository.getSearchDataVideo(query).first() }
             val songResult = songs.await()
             val videoResult = videos.await()
             if (songResult is Resource.Error && videoResult is Resource.Error) {
                 _searchScreenUIState.value = SearchScreenUIState.Error
-                return@launch
+                return@startSearch
             }
             _searchScreenState.update { state ->
                 state.copy(
-                    searchType = SearchType.SONGS,
                     searchSongsResult = mergeByMatch(query, songResult.data.orEmpty(), videoResult.data.orEmpty()),
                 )
             }
-            _searchScreenUIState.value = SearchScreenUIState.Success
+            found(SearchType.SONGS, query)
         }
     }
 
@@ -245,20 +245,18 @@ class SearchViewModel(
     }
 
     fun searchAlbums(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        startSearch(SearchType.ALBUMS) {
             searchRepository.getSearchDataAlbum(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
                         values.data?.let { albumsList ->
                             _searchScreenState.update { state ->
                                 state.copy(
-                                    searchType = SearchType.ALBUMS,
                                     searchAlbumsResult = albumsList,
                                 )
                             }
                         }
-                        _searchScreenUIState.value = SearchScreenUIState.Success
+                        found(SearchType.ALBUMS, query)
                     }
 
                     is Resource.Error -> {
@@ -270,20 +268,18 @@ class SearchViewModel(
     }
 
     fun searchPodcast(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        startSearch(SearchType.PODCASTS) {
             searchRepository.getSearchDataPodcast(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
                         values.data?.let { podcastList ->
                             _searchScreenState.update { state ->
                                 state.copy(
-                                    searchType = SearchType.PODCASTS,
                                     searchPodcastsResult = podcastList,
                                 )
                             }
                         }
-                        _searchScreenUIState.value = SearchScreenUIState.Success
+                        found(SearchType.PODCASTS, query)
                     }
 
                     is Resource.Error -> {
@@ -295,20 +291,18 @@ class SearchViewModel(
     }
 
     fun searchArtists(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        startSearch(SearchType.ARTISTS) {
             searchRepository.getSearchDataArtist(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
                         values.data?.let { artistsList ->
                             _searchScreenState.update { state ->
                                 state.copy(
-                                    searchType = SearchType.ARTISTS,
                                     searchArtistsResult = artistsList,
                                 )
                             }
                         }
-                        _searchScreenUIState.value = SearchScreenUIState.Success
+                        found(SearchType.ARTISTS, query)
                     }
 
                     is Resource.Error -> {
@@ -321,24 +315,67 @@ class SearchViewModel(
 
     /** YouTube's own (featured) playlists first, then community ones. */
     fun searchPlaylists(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        startSearch(SearchType.PLAYLISTS) {
             val featured = async { searchRepository.getSearchDataFeaturedPlaylist(query).first() }
             val community = async { searchRepository.getSearchDataPlaylist(query).first() }
             val featuredResult = featured.await()
             val communityResult = community.await()
             if (featuredResult is Resource.Error && communityResult is Resource.Error) {
                 _searchScreenUIState.value = SearchScreenUIState.Error
-                return@launch
+                return@startSearch
             }
             _searchScreenState.update { state ->
                 state.copy(
-                    searchType = SearchType.PLAYLISTS,
                     searchPlaylistsResult =
                         (featuredResult.data.orEmpty() + communityResult.data.orEmpty()).distinctBy { it.browseId },
                 )
             }
+            found(SearchType.PLAYLISTS, query)
+        }
+    }
+
+    /** The query each tab's results belong to, so going back to a tab does not search again. */
+    private val loadedQuery = mutableMapOf<SearchType, String>()
+    private var searchJob: Job? = null
+
+    /** One search at a time: a slower one for a tab already left must not change what is on screen. */
+    private fun startSearch(
+        type: SearchType,
+        search: suspend CoroutineScope.() -> Unit,
+    ) {
+        searchJob?.cancel()
+        loadedQuery.remove(type)
+        setSearchType(type)
+        _searchScreenUIState.value = SearchScreenUIState.Loading
+        searchJob = viewModelScope.launch(block = search)
+    }
+
+    private fun found(
+        type: SearchType,
+        query: String,
+    ) {
+        loadedQuery[type] = query
+        _searchScreenUIState.value = SearchScreenUIState.Success
+    }
+
+    /** Shows a results tab, searching it the first time it is opened for [query]. */
+    fun openResultsTab(
+        type: SearchType,
+        query: String,
+    ) {
+        setSearchType(type)
+        if (query.isBlank()) return
+        if (loadedQuery[type] == query) {
+            searchJob?.cancel()
             _searchScreenUIState.value = SearchScreenUIState.Success
+            return
+        }
+        when (type) {
+            SearchType.SONGS -> searchSongs(query)
+            SearchType.ARTISTS -> searchArtists(query)
+            SearchType.ALBUMS -> searchAlbums(query)
+            SearchType.PLAYLISTS -> searchPlaylists(query)
+            SearchType.PODCASTS -> searchPodcast(query)
         }
     }
 
@@ -378,8 +415,9 @@ internal fun mergeByMatch(
 }
 
 private fun searchWords(text: String): Set<String> =
-    Normalizer
-        .normalize(text.lowercase().replace('đ', 'd'), Normalizer.Form.NFD)
+    text.lowercase()
+        .replace('đ', 'd')
+        .normalizeNfd()
         .replace(Regex("\\p{Mn}+"), "")
         .split(Regex("[^\\p{L}\\p{N}]+"))
         .filter { it.isNotEmpty() }

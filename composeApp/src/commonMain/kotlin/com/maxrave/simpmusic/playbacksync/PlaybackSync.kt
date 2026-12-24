@@ -8,8 +8,8 @@ import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.logger.Logger
+import com.maxrave.ktorext.getEngine
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.bearerAuth
@@ -26,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,7 +41,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.koin.core.component.get
 import kotlin.random.Random
 import kotlin.time.Clock
 
@@ -109,12 +110,13 @@ object PlaybackSync : KoinComponent {
 
     enum class ConnectionCheck { OK, NOT_SET, UNAUTHORIZED, FAILED }
 
-    private val dataStore: DataStoreManager by inject()
-    private val handler: MediaPlayerHandler by inject()
-    private val songRepository: SongRepository by inject()
+    // Looked up each time: restoring a backup on iOS rebuilds Koin inside the running app.
+    private val dataStore: DataStoreManager get() = get()
+    private val handler: MediaPlayerHandler get() = get()
+    private val songRepository: SongRepository get() = get()
 
     internal val json = Json { ignoreUnknownKeys = true }
-    internal val client by lazy { HttpClient(CIO) { install(HttpTimeout) { requestTimeoutMillis = 15_000 } } }
+    internal val client by lazy { HttpClient(getEngine()) { install(HttpTimeout) { requestTimeoutMillis = 15_000 } } }
 
     // Main: the player's position is read on its own thread.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -133,6 +135,8 @@ object PlaybackSync : KoinComponent {
      */
     fun start(defaultDeviceName: String) {
         this.defaultDeviceName = defaultDeviceName
+        // Started again only by that iOS restart: the earlier run listens to a player that is gone.
+        scope.coroutineContext.cancelChildren()
         val pulled = CompletableDeferred<Unit>()
         LaunchRestoreGate.pending = pulled
         scope.launch {

@@ -3,7 +3,6 @@ package com.maxrave.simpmusic.ui.navigation.graph
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.maxrave.simpmusic.ui.navigation.destination.home.AppLogDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestination
@@ -21,55 +20,63 @@ import com.maxrave.simpmusic.ui.screen.home.RecentlySongsScreen
 import com.maxrave.simpmusic.ui.screen.home.SettingScreen
 import com.maxrave.simpmusic.ui.screen.other.AppLogScreen
 import com.maxrave.simpmusic.ui.screen.other.RadioBuilderScreen
+import com.maxrave.simpmusic.ui.navigation.destination.home.MediaQualityDestination
+import com.maxrave.simpmusic.ui.screen.home.MediaQualityScreen
 
 fun NavGraphBuilder.homeScreenGraph(
     innerPadding: PaddingValues,
     navController: NavController,
 ) {
-    composable<AppLogDestination> {
+    screen<MediaQualityDestination> {
+        MediaQualityScreen(
+            innerPadding = innerPadding,
+            navController = navController,
+        )
+    }
+    screen<AppLogDestination> {
         AppLogScreen(
             paddingValues = innerPadding,
             navController = navController,
         )
     }
-    composable<MoodDestination> { entry ->
+    screen<MoodDestination> { entry ->
         val params = entry.toRoute<MoodDestination>().params
         MoodScreen(
             navController = navController,
             params = params,
         )
     }
-    composable<ListenTogetherDestination> {
+    screen<ListenTogetherDestination> {
         ListenTogetherScreen(
             navController = navController,
             innerPadding = innerPadding,
         )
     }
-    composable<RadioBuilderDestination> {
+    screen<RadioBuilderDestination> {
         RadioBuilderScreen(
             navController = navController,
             innerPadding = innerPadding,
         )
     }
-    composable<ListenTogetherSettingsDestination> {
+    screen<ListenTogetherSettingsDestination> {
         ListenTogetherSettingsScreen(
             navController = navController,
             innerPadding = innerPadding,
         )
     }
-    composable<NotificationDestination> {
+    screen<NotificationDestination> {
         NotificationScreen(
             navController = navController,
         )
     }
     // Fork: kept after 2.5.0 removed it; Library's Recently played opens it.
-    composable<RecentlySongsDestination> {
+    screen<RecentlySongsDestination> {
         RecentlySongsScreen(
             navController = navController,
             innerPadding = innerPadding,
         )
     }
-    composable<SettingsDestination> {
+    screen<SettingsDestination> {
         SettingScreen(
             navController = navController,
             innerPadding = innerPadding,

@@ -362,8 +362,8 @@ fun SearchScreen(
             }
     }
 
-    //On search icon click while on search screen, open keyboard. Android only feature
-    if (getPlatform() == Platform.Android) {
+    //On search icon click while on search screen, open keyboard. Phones only
+    if (getPlatform() != Platform.Desktop) {
         val reloadDestination by sharedViewModel.reloadDestination.collectAsStateWithLifecycle()
         LaunchedEffect(reloadDestination) {
             if (reloadDestination == SearchDestination::class) {
@@ -1247,8 +1247,8 @@ fun SearchScreen(
                                     contentDescription = "Clear search",
                                 )
                             }
-                        } else if (getPlatform() == Platform.Android) {
-                            // An empty field offers song recognition instead (Android only).
+                        } else if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
+                            // An empty field offers song recognition instead (Android and iOS).
                             IconButton(
                                 modifier = Modifier.clip(CircleShape),
                                 onClick = { showRecognition = true },
@@ -1296,7 +1296,7 @@ fun SearchScreen(
                                 text = stringResource(id.toStringRes()),
                                 backdrop = chipBackdrop,
                             ) {
-                                searchViewModel.setSearchType(id)
+                                searchViewModel.openResultsTab(id, searchText)
                             }
                             Spacer(modifier = Modifier.width(4.dp))
                         }

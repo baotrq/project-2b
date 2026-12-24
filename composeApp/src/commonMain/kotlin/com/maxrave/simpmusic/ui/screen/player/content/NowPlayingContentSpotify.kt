@@ -8,11 +8,6 @@ import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -93,7 +88,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -141,9 +135,7 @@ import com.maxrave.simpmusic.ui.component.hasTiming
 import com.maxrave.simpmusic.ui.component.lyrics.ShareLyricsSheet
 import com.maxrave.simpmusic.ui.component.lyrics.toShareLyricsLines
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
-import com.maxrave.simpmusic.ui.icon.AddCircleOutline
 import com.maxrave.simpmusic.ui.icon.AvTimer
-import com.maxrave.simpmusic.ui.icon.CheckCircle
 import com.maxrave.simpmusic.ui.icon.CommentOutline
 import com.maxrave.simpmusic.ui.icon.Forward5
 import com.maxrave.simpmusic.ui.icon.Fullscreen
@@ -175,12 +167,14 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.audio_output
 import simpmusic.composeapp.generated.resources.comments
-import simpmusic.composeapp.generated.resources.crossfading
 import simpmusic.composeapp.generated.resources.description
+import simpmusic.composeapp.generated.resources.kugou
 import simpmusic.composeapp.generated.resources.like_and_dislike
 import simpmusic.composeapp.generated.resources.line_synced
+import simpmusic.composeapp.generated.resources.lrc_red
 import simpmusic.composeapp.generated.resources.lyrics
 import simpmusic.composeapp.generated.resources.lyrics_offset
+import simpmusic.composeapp.generated.resources.lyrics_provided_by
 import simpmusic.composeapp.generated.resources.lyrics_provider_betterlyrics
 import simpmusic.composeapp.generated.resources.lyrics_provider_kugou
 import simpmusic.composeapp.generated.resources.lyrics_provider_lrc_red
@@ -189,6 +183,7 @@ import simpmusic.composeapp.generated.resources.lyrics_provider_youtube_music
 import simpmusic.composeapp.generated.resources.lyrics_provider_lrc
 import simpmusic.composeapp.generated.resources.lyrics_provider_simpmusic
 import simpmusic.composeapp.generated.resources.lyrics_provider_youtube
+import simpmusic.composeapp.generated.resources.netease
 import simpmusic.composeapp.generated.resources.now_playing_upper
 import simpmusic.composeapp.generated.resources.offline_mode
 import simpmusic.composeapp.generated.resources.lyrics_provider_custom
@@ -1497,6 +1492,10 @@ fun NowPlayingContentSpotify(
                                                         stringResource(Res.string.lyrics_provider_youtube_music)
                                                     }
 
+                                                    LyricsProvider.NETEASE -> {
+                                                        stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.netease))
+                                                    }
+
                                                     else -> {
                                                         ""
                                                     }
@@ -1624,7 +1623,7 @@ fun NowPlayingContentSpotify(
                                         text =
                                             stringResource(
                                                 Res.string.view_count,
-                                                "%,d".format(state.screenData.songInfoData?.viewCount),
+                                                com.maxrave.simpmusic.extension.formatGroupedNumber(state.screenData.songInfoData?.viewCount),
                                             ),
                                         style = typo().labelMedium,
                                         color = Color.White,
@@ -1947,10 +1946,6 @@ internal fun NowPlayingTrackInfoRow(
         }
         if (state.isUserLoggedIn) {
             Spacer(modifier = Modifier.size(16.dp))
-            Crossfade(
-                targetState = state.likeStatus,
-            ) {
-                if (it) {
                     IconButton(
                         modifier =
                             Modifier
@@ -1963,28 +1958,7 @@ internal fun NowPlayingTrackInfoRow(
                             actions.onAddToYouTubeLiked()
                         },
                     ) {
-                        Icon(imageVector = SimpIcons.CheckCircle, tint = Color.White, contentDescription = "")
-                    }
-                } else {
-                    IconButton(
-                        modifier =
-                            Modifier
-                                .size(24.dp)
-                                .aspectRatio(1f)
-                                .clip(
-                                    CircleShape,
-                                ),
-                        onClick = {
-                            actions.onAddToYouTubeLiked()
-                        },
-                    ) {
-                        Icon(
-                            imageVector = SimpIcons.AddCircleOutline,
-                            tint = Color.White,
-                            contentDescription = "",
-                        )
-                    }
-                }
+                YouTubeLikedGlyph(liked = state.likeStatus, pending = state.youTubeLikePending, videoId = state.videoId, tint = Color.White)
             }
         }
         Spacer(modifier = Modifier.size(12.dp))
@@ -2073,7 +2047,7 @@ internal fun ColumnScope.SpotifyPlaybackControls(
                 // sliderValue stays on the 0..100 scale that
                 // UIEvent.UpdateProgress and the time labels
                 // are built around.
-                value = state.sliderValue / 100f,
+                value = state.sliderHandover.shown(state.sliderValue / 100f),
                 onValueChangeFinished = {
                     actions.onSliderChangeFinished()
                 },
@@ -2088,6 +2062,8 @@ internal fun ColumnScope.SpotifyPlaybackControls(
                             Alignment.TopCenter,
                         ),
                 track = { sliderState ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        HandoverHalo(state.sliderHandover, fraction = state.sliderValue / 100f, height = 5.dp, light = state.crossfadeLight)
                     SliderDefaults.Track(
                         modifier =
                             Modifier
@@ -2096,14 +2072,15 @@ internal fun ColumnScope.SpotifyPlaybackControls(
                         sliderState = sliderState,
                         colors =
                             SliderDefaults.colors().copy(
-                                thumbColor = state.sliderTrackColor,
-                                activeTrackColor = state.sliderTrackColor,
+                                    thumbColor = Color.White,
+                                    activeTrackColor = Color.White,
                                 inactiveTrackColor = Color.Transparent,
                             ),
                         thumbTrackGapSize = 0.dp,
                         drawTick = { _, _ -> },
                         drawStopIndicator = null,
                     )
+                    }
                 },
                 thumb = {
                     SliderDefaults.Thumb(
@@ -2121,8 +2098,8 @@ internal fun ColumnScope.SpotifyPlaybackControls(
                             },
                         colors =
                             SliderDefaults.colors().copy(
-                                thumbColor = state.sliderTrackColor,
-                                activeTrackColor = state.sliderTrackColor,
+                                thumbColor = Color.White,
+                                activeTrackColor = Color.White,
                                 inactiveTrackColor = Color.Transparent,
                             ),
                         enabled = true,
@@ -2144,52 +2121,13 @@ internal fun ColumnScope.SpotifyPlaybackControls(
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Left,
         )
-        // Sweep head for the "Crossfading" shimmer, 0..1. Runs
-        // unconditionally: behind the crossfade check it would
-        // restart from zero each time the label appears (same
-        // rationale as MiniPlayer's crossfadeSweep).
-        val sweepTransition = rememberInfiniteTransition(label = "nowPlayingCrossfadeSweep")
-        val crossfadeSweep by sweepTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(3200, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart,
-                ),
-            label = "nowPlayingSweepHead",
+        CrossfadeLabel(
+            crossfading = state.timelineState.isCrossfading,
+            outgoingCover = state.outgoingCover,
+            incomingCover = state.incomingCover,
+            style = typo().bodyMedium,
+            light = state.crossfadeLight,
         )
-        AnimatedVisibility(
-            enter = fadeIn(),
-            exit = fadeOut(),
-            visible = state.timelineState.isCrossfading,
-        ) {
-            // Same effect as the desktop MiniPlayer label: a
-            // highlight sweeping through the glyphs via a text
-            // brush — no overlay, no clipping.
-            val shimmerSpan = 140f
-            val shimmerHead = crossfadeSweep * (shimmerSpan * 3f) - shimmerSpan
-            val labelColor = typo().bodyMedium.color
-            Text(
-                text = stringResource(Res.string.crossfading),
-                style =
-                    typo().bodyMedium.copy(
-                        brush =
-                            Brush.horizontalGradient(
-                                0f to labelColor.copy(alpha = 0.45f),
-                                // The sweep head is PURE white, not the resting label colour — the label
-                                // colour is an adaptive grey, and a grey gleam reads as no gleam at all.
-                                0.5f to Color.White,
-                                1f to labelColor.copy(alpha = 0.45f),
-                                startX = shimmerHead,
-                                endX = shimmerHead + shimmerSpan,
-                                tileMode = TileMode.Clamp,
-                            ),
-                    ),
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-            )
-        }
         Text(
             text = state.timelineState.lengthLabel(),
             style = typo().bodyMedium,

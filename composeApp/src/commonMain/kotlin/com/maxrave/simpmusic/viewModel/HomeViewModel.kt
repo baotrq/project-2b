@@ -10,6 +10,7 @@ import com.maxrave.domain.repository.LocalPlaylistRepository
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.domain.data.model.blocked.withoutBlocked
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
 import com.maxrave.domain.data.model.mood.Mood
@@ -18,6 +19,7 @@ import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.mediaservice.handler.SimpleMediaState
+import com.maxrave.domain.repository.BlockedContentRepository
 import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.logger.Logger
@@ -48,10 +50,15 @@ import simpmusic.composeapp.generated.resources.music_video
 import simpmusic.composeapp.generated.resources.new_release
 import simpmusic.composeapp.generated.resources.song
 import simpmusic.composeapp.generated.resources.view_count
+import com.maxrave.domain.manager.NetworkPrefs
+import com.maxrave.ktorext.network.AppNetwork
+import kotlinx.coroutines.flow.map
+import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 
 class HomeViewModel(
     private val dataStoreManager: DataStoreManager,
     private val homeRepository: HomeRepository,
+    private val blockedContentRepository: BlockedContentRepository,
 ) : BaseViewModel() {
     private val localPlaylistRepository: LocalPlaylistRepository by inject()
 
@@ -110,6 +117,14 @@ class HomeViewModel(
 
     private val playlistImportRepository: PlaylistImportRepository by inject()
 
+    // Downloaded music only: Home shows its own state instead of the feed.
+    private val _offlineOnly = MutableStateFlow(false)
+    val offlineOnly: StateFlow<Boolean> = _offlineOnly
+
+    fun turnOffOfflineOnly() {
+        viewModelScope.launch { dataStoreManager.putString(NetworkPrefs.OFFLINE_ONLY, FALSE) }
+    }
+
     init {
         // Liked songs on YouTube and Spotify → Favorites, once signed in (and again after signing in later).
         viewModelScope.launch {
@@ -141,6 +156,24 @@ class HomeViewModel(
                 dataStoreManager.shouldShowLogInRequiredAlert.first() == TRUE
             ) {
                 _showLogInAlert.update { true }
+            }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(NetworkPrefs.OFFLINE_ONLY).map { it == TRUE }.distinctUntilChanged().collect { on ->
+                val wasOn = _offlineOnly.value
+                _offlineOnly.value = on
+                if (wasOn && !on) {
+                    // The network gate opens when AppNetwork hears of it, which can be a moment after this.
+                    AppNetwork.settings.first { !it.offlineOnly }
+                    getHomeItemList(params.value)
+                }
+            }
+        }
+        // A page arrives without what was blocked before it; this takes out what is blocked while it is up.
+        viewModelScope.launch {
+            blockedContentRepository.blocked.collect { blocked ->
+                _homeItemList.update { it.withoutBlocked(blocked) }
+                _newRelease.update { it.withoutBlocked(blocked) }
             }
         }
         viewModelScope.launch {

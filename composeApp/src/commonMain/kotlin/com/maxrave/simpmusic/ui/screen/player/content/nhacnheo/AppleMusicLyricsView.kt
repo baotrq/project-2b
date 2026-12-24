@@ -61,6 +61,8 @@ import simpmusic.composeapp.generated.resources.lyrics_provider_youtube_music
 import simpmusic.composeapp.generated.resources.rich_synced
 import simpmusic.composeapp.generated.resources.spotify_lyrics_provider
 import simpmusic.composeapp.generated.resources.unsynced
+import simpmusic.composeapp.generated.resources.lyrics_provided_by
+import simpmusic.composeapp.generated.resources.netease
 
 /**
  * The LYRICS body: compact header, the app's own [LyricsView] — the SAME renderer the other
@@ -269,6 +271,7 @@ private fun appleMusicLyricsProviderText(lyricsData: NowPlayingScreenData.Lyrics
         LyricsProvider.LRC_RED -> stringResource(Res.string.lyrics_provider_lrc_red)
         LyricsProvider.KUGOU -> stringResource(Res.string.lyrics_provider_kugou)
         LyricsProvider.MEGALOBIZ -> stringResource(Res.string.lyrics_provider_megalobiz)
+        LyricsProvider.NETEASE -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.netease))
         LyricsProvider.YOUTUBE_MUSIC -> stringResource(Res.string.lyrics_provider_youtube_music)
         LyricsProvider.AI -> ""
     }

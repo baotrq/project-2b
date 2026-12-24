@@ -87,6 +87,7 @@ val LocalTitleMarquee = staticCompositionLocalOf { true }
  * by platform, which is what a separate window such as Desktop's mini player needs.
  */
 val LocalDesktopShell = compositionLocalOf { getPlatform() == Platform.Desktop }
+
 /** Whether the AMOLED theme is on: pure black pages, which the Desktop panels follow too ([desktopPanelDark]). */
 val LocalIsAmoled = staticCompositionLocalOf { false }
 
@@ -146,6 +147,7 @@ fun AppTheme(
     liquidGlassEnabled: Boolean = true,
     titleMarquee: Boolean = true,
     desktopShell: Boolean = getPlatform() == Platform.Desktop,
+    textSize: TextSize = TextSize.DEFAULT,
     content:
         @Composable()
         () -> Unit,
@@ -177,6 +179,8 @@ fun AppTheme(
             )
         }
     SystemBarAppearanceEffect(isDark)
+    // Provided outside the theme: typo() below reads them while building the theme's typography.
+    CompositionLocalProvider(LocalTextScale provides textSize.scale) {
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         content = {
@@ -197,6 +201,7 @@ fun AppTheme(
         },
         typography = typo(colorScheme),
     )
+}
 }
 
 /**

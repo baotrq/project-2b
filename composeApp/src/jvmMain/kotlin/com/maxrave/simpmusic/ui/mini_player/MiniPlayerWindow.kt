@@ -21,7 +21,9 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.extension.rememberTitleMarqueeSetting
+import com.maxrave.simpmusic.ui.theme.LocalTextScale
 import com.maxrave.simpmusic.ui.theme.LocalTitleMarquee
+import com.maxrave.simpmusic.ui.theme.TextSize
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
 import org.jetbrains.compose.resources.painterResource
@@ -143,9 +145,14 @@ fun MiniPlayerWindow(
                 )
         }
 
-        // A window of its own, outside AppTheme, so it reads the "Scroll long text" setting itself.
+        // A window of its own, outside AppTheme, so it reads the "Scroll long text" and "Text size"
+        // settings itself.
         val titleMarquee by rememberTitleMarqueeSetting()
-        CompositionLocalProvider(LocalTitleMarquee provides titleMarquee) {
+        val textSize by sharedViewModel.getTextSize().collectAsState(TextSize.DEFAULT)
+        CompositionLocalProvider(
+            LocalTitleMarquee provides titleMarquee,
+            LocalTextScale provides textSize.scale,
+        ) {
             MiniPlayerRoot(
                 sharedViewModel = sharedViewModel,
                 onClose = onCloseRequest,

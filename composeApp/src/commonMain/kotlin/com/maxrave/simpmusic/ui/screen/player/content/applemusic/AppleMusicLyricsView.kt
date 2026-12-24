@@ -75,11 +75,15 @@ import simpmusic.composeapp.generated.resources.lyrics_provider_lrc_red
 import simpmusic.composeapp.generated.resources.lyrics_provider_megalobiz
 import simpmusic.composeapp.generated.resources.lyrics_provider_youtube_music
 import simpmusic.composeapp.generated.resources.ai_translated
+import simpmusic.composeapp.generated.resources.kugou
 import simpmusic.composeapp.generated.resources.line_synced
+import simpmusic.composeapp.generated.resources.lrc_red
+import simpmusic.composeapp.generated.resources.lyrics_provided_by
 import simpmusic.composeapp.generated.resources.lyrics_provider_betterlyrics
 import simpmusic.composeapp.generated.resources.lyrics_provider_lrc
 import simpmusic.composeapp.generated.resources.lyrics_provider_simpmusic
 import simpmusic.composeapp.generated.resources.lyrics_provider_youtube
+import simpmusic.composeapp.generated.resources.netease
 import simpmusic.composeapp.generated.resources.offline_mode
 import simpmusic.composeapp.generated.resources.rich_synced
 import simpmusic.composeapp.generated.resources.spotify_lyrics_provider
@@ -401,6 +405,7 @@ private fun appleMusicLyricsProviderText(lyricsData: NowPlayingScreenData.Lyrics
         LyricsProvider.KUGOU -> stringResource(Res.string.lyrics_provider_kugou)
         LyricsProvider.MEGALOBIZ -> stringResource(Res.string.lyrics_provider_megalobiz)
         LyricsProvider.YOUTUBE_MUSIC -> stringResource(Res.string.lyrics_provider_youtube_music)
+        LyricsProvider.NETEASE -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.netease))
         LyricsProvider.AI -> ""
         LyricsProvider.CUSTOM -> stringResource(Res.string.lyrics_provider_custom)
         LyricsProvider.COMMUNITY -> stringResource(Res.string.lyrics_provider_community)
