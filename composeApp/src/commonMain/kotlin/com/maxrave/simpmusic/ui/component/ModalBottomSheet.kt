@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -2068,11 +2069,10 @@ fun NowPlayingBottomSheet(
             scrimColor = Color.Black.copy(alpha = .5f),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            SheetSurface {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                ) {
+            SheetSurface(modifier = Modifier.fillMaxWidth().wrapContentHeight().heightIn(max = menuSheetMaxHeight())) {
+                // The handle and the song stay put while the rows scroll, so there is always
+                // something to pull the menu down by.
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Card(
                         modifier =
@@ -2094,6 +2094,11 @@ fun NowPlayingBottomSheet(
                                         .toListName()
                                         .connectArtists(),
                             )
+                }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                ) {
                     if (queuePosition != null) {
                         QueueItemActions(position = queuePosition, onDone = hideModalBottomSheet)
                     }
@@ -2550,6 +2555,20 @@ fun SheetSurface(
         content = content,
     )
 }
+
+/**
+ * The song menu lists a dozen rows and filled a small iPhone to the status bar, which left nowhere to
+ * start a swipe down. It stops at this share of the window there and its rows scroll. A window too
+ * short to give the rows room (a phone on its side) is left alone, as is every other platform.
+ */
+@Composable
+private fun menuSheetMaxHeight(): Dp {
+    val windowPx = LocalAppWindowHeight.current.takeIf { it > 0 } ?: LocalWindowInfo.current.containerSize.height
+    val window = with(LocalDensity.current) { windowPx.toDp() }
+    return if (getPlatform() == Platform.iOS && window >= 600.dp) window * MENU_SHEET_SHARE else Dp.Unspecified
+}
+
+private const val MENU_SHEET_SHARE = 0.7f
 
 private val SheetInset = 8.dp
 

@@ -1,5 +1,8 @@
 package com.maxrave.simpmusic.expect.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.getPlatform
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -31,8 +34,15 @@ import com.kyant.backdrop.backdrops.layerBackdrop as nativeBackdrop
  */
 typealias PlatformBackdrop = LayerBackdrop
 
-/** Marks a composable as the source layer that sibling glass surfaces refract. */
-fun Modifier.layerBackdrop(backdrop: PlatformBackdrop): Modifier = this.nativeBackdrop(backdrop)
+/**
+ * Marks a composable as the source layer that sibling glass surfaces refract.
+ *
+ * Kyant draws the content once for the screen and once more into the copy the glass samples. On iOS the
+ * content gets a layer of its own, so both draws replay one recording instead of walking the page twice
+ * on every frame of a scroll.
+ */
+fun Modifier.layerBackdrop(backdrop: PlatformBackdrop): Modifier =
+    this.nativeBackdrop(backdrop).then(if (getPlatform() == Platform.iOS) Modifier.graphicsLayer {} else Modifier)
 
 @Composable
 fun rememberBackdrop(color: Color): PlatformBackdrop =
