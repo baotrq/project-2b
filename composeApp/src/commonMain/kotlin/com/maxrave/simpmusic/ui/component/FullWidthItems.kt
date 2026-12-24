@@ -1,6 +1,5 @@
 package com.maxrave.simpmusic.ui.component
 
-import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -79,11 +78,14 @@ import com.maxrave.domain.utils.connectArtists
 import com.maxrave.domain.utils.isLive
 import com.maxrave.domain.utils.toListName
 import com.maxrave.simpmusic.extension.titleMarquee
+import com.maxrave.simpmusic.ui.component.detail.DetailInset
+import com.maxrave.simpmusic.ui.component.detail.RowCoverShape
+import com.maxrave.simpmusic.ui.component.detail.RowMoreButton
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.Check
 import com.maxrave.simpmusic.ui.icon.DownloadForOffline
 import com.maxrave.simpmusic.ui.icon.DragHandle
-import com.maxrave.simpmusic.ui.icon.MoreVert
 import com.maxrave.simpmusic.ui.icon.PushPin
 import com.maxrave.simpmusic.ui.icon.QueueMusic
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -92,21 +94,21 @@ import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalForceDarkText
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.add_to_queue
 import simpmusic.composeapp.generated.resources.album
 import simpmusic.composeapp.generated.resources.artists
+import simpmusic.composeapp.generated.resources.more
 import simpmusic.composeapp.generated.resources.play_next
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.podcasts
 import simpmusic.composeapp.generated.resources.radio
-import simpmusic.composeapp.generated.resources.you
 import simpmusic.composeapp.generated.resources.video_tag
-import kotlin.math.roundToInt
+import simpmusic.composeapp.generated.resources.you
 
 /**
  * This is the song item in the playlist or other places.
@@ -238,11 +240,10 @@ fun SongFullWidthItems(
         ) {
             Row(
                 Modifier
-                    .padding(vertical = 6.dp, horizontal = 15.dp)
+                    .padding(start = DetailInset, end = 10.dp, top = 6.dp, bottom = 6.dp)
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Spacer(modifier = Modifier.width(8.dp))
                 AnimatedVisibility(
                     visible = selectionMode,
                     enter = fadeIn() + expandHorizontally(),
@@ -278,10 +279,12 @@ fun SongFullWidthItems(
                     modifier = Modifier.size(48.dp),
                     contentAlignment = Alignment.Center,
                 ) {
+                    // A numbered row (an album) gives its number up to the playing mark; a row with a
+                    // cover keeps the cover and wears the mark on it.
                     Crossfade(isPlaying) {
-                        if (it) {
+                        if (it && index != null) {
                             AudioPlayingIndicator(
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.size(28.dp),
                             )
                         } else if (index == null) {
                             val thumb = track?.thumbnails?.lastOrNull()?.url ?: songEntity?.thumbnails
@@ -297,17 +300,25 @@ fun SongFullWidthItems(
                                 placeholder = rememberHolderPainter(),
                                 error = rememberHolderPainter(),
                                 contentDescription = null,
-                                contentScale = ContentScale.FillWidth,
+                                contentScale = ContentScale.Crop,
                                 modifier =
                                     Modifier
                                         .fillMaxSize()
-                                        .clip(ArtworkShape),
+                                        .clip(RowCoverShape),
                             )
+                            if (it) {
+                                Box(
+                                    Modifier.fillMaxSize().clip(RowCoverShape).background(Color.Black.copy(alpha = 0.55f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    AudioPlayingIndicator(modifier = Modifier.size(28.dp))
+                                }
+                            }
                         } else {
                             Text(
                                 text = (index + 1).toString(),
-                                color = contentColor,
-                                style = typo().titleMedium,
+                                color = contentColor.copy(alpha = 0.55f),
+                                style = typo().labelMedium,
                                 modifier = Modifier.align(Alignment.Center),
                             )
                         }
@@ -396,7 +407,7 @@ fun SongFullWidthItems(
                 // Hidden while selecting: the per-item menu moves up to the selection app bar,
                 // so one tap cannot mean both "act on this song" and "pick this song".
                 if (onMoreClickListener != null && !selectionMode) {
-                    RippleIconButton(imageVector = SimpIcons.MoreVert, fillMaxSize = false, tint = contentColor) {
+                    RowMoreButton(tint = contentColor, contentDescription = stringResource(Res.string.more)) {
                         if (itemVideoId.isNotBlank()) onMoreClickListener.invoke(itemVideoId)
                     }
                 }
@@ -637,11 +648,10 @@ fun PlaylistFullWidthItems(
         }
         Row(
             Modifier
-                .padding(vertical = 10.dp, horizontal = 15.dp)
+                .padding(start = DetailInset, end = 10.dp, top = 6.dp, bottom = 6.dp)
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Spacer(modifier = Modifier.width(8.dp))
             Box(modifier = Modifier.size(48.dp)) {
                 AsyncImage(
                     model =
@@ -655,11 +665,11 @@ fun PlaylistFullWidthItems(
                     placeholder = rememberHolderPainter(),
                     error = rememberHolderPainter(),
                     contentDescription = null,
-                    contentScale = ContentScale.FillWidth,
+                    contentScale = ContentScale.Crop,
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .clip(ArtworkShape),
+                            .clip(RowCoverShape),
                 )
             }
             Column(
@@ -732,9 +742,7 @@ fun PlaylistFullWidthItems(
                 rightView()
             }
             if (menuTarget != null) {
-                RippleIconButton(imageVector = SimpIcons.MoreVert, fillMaxSize = false, tint = contentColor) {
-                    showMenu = true
-                }
+                RowMoreButton(tint = contentColor, contentDescription = stringResource(Res.string.more)) { showMenu = true }
             }
         }
     }
@@ -764,11 +772,10 @@ fun ArtistFullWidthItems(
     ) {
         Row(
             Modifier
-                .padding(vertical = 10.dp, horizontal = 15.dp)
+                .padding(start = DetailInset, end = 10.dp, top = 6.dp, bottom = 6.dp)
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Spacer(modifier = Modifier.width(8.dp))
             Box(modifier = Modifier.size(48.dp)) {
                 AsyncImage(
                     model =
@@ -782,7 +789,7 @@ fun ArtistFullWidthItems(
                     placeholder = rememberHolderPainter(),
                     error = rememberHolderPainter(),
                     contentDescription = null,
-                    contentScale = ContentScale.FillHeight,
+                    contentScale = ContentScale.Crop,
                     modifier =
                         Modifier
                             .fillMaxSize()

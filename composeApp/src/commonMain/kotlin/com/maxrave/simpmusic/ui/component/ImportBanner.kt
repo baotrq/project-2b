@@ -6,9 +6,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,23 +46,24 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.maxrave.domain.data.model.importdata.ImportService
 import com.maxrave.simpmusic.extension.LeftToRight
 import com.maxrave.simpmusic.ui.component.taste.libraryCardColor
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
+import kotlin.math.ceil
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.import_banner_dismiss
 import simpmusic.composeapp.generated.resources.import_banner_subtitle
 import simpmusic.composeapp.generated.resources.import_banner_title
-import kotlin.math.ceil
 
 /** DataStore key: "1" once the user closed the import banner on this device. */
 const val IMPORT_BANNER_DISMISSED_KEY = "import_banner_dismissed"
 
 /**
- * The invitation at the top of Your library to bring playlists in, with the services they can come
+ * The invitation in Your library to bring playlists in, with the services they can come
  * from sliding past forever. Closing it is remembered. The idea and the timing are Mochy Music's
  * (GPL-3.0, github.com/realidkroo/Mochy-Music).
  *
@@ -155,25 +156,44 @@ private fun ServiceMarquee() {
                 horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
             ) {
                 repeat(sets) {
-                    MarqueeService.entries.forEach { ServiceTile(it) }
+                    MarqueeService.entries.forEach { ServiceTile(it, TILE) }
                 }
             }
         }
     }
 }
 
+/** A service drawn like its app icon. */
 @Composable
-private fun ServiceTile(service: MarqueeService) {
+fun ServiceIcon(
+    service: ImportService,
+    size: Dp,
+) {
+    ServiceTile(
+        when (service) {
+            ImportService.SPOTIFY -> MarqueeService.SPOTIFY
+            ImportService.APPLE_MUSIC -> MarqueeService.APPLE_MUSIC
+            ImportService.YOUTUBE -> MarqueeService.YOUTUBE_MUSIC
+        },
+        size,
+    )
+}
+
+@Composable
+private fun ServiceTile(
+    service: MarqueeService,
+    size: Dp,
+) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(TILE).clip(RoundedCornerShape(16.dp)).background(service.tile),
+        modifier = Modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(service.tile),
     ) {
         Icon(
             imageVector = service.mark,
             // The banner's own text names them.
             contentDescription = null,
             tint = service.ink,
-            modifier = if (service.glyph == TILE) Modifier.fillMaxSize() else Modifier.size(service.glyph),
+            modifier = if (service.glyph == TILE) Modifier.fillMaxSize() else Modifier.size(service.glyph * (size / TILE)),
         )
     }
 }

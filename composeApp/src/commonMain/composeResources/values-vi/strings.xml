@@ -1487,4 +1487,34 @@
     <string name="app_icon_minimalism_dark">Tối giản tối</string>
     <string name="app_icon_pixel">Pixel</string>
     <string name="app_icon_close_warning">Đổi biểu tượng sẽ đóng ứng dụng. Hãy mở lại từ biểu tượng mới. Bạn có chắc không?</string>
+    <string name="detail_play">Phát</string>
+    <string name="detail_pause">Tạm dừng</string>
+    <string name="detail_back">Quay lại</string>
+    <string name="detail_clear">Xoá</string>
+    <string name="library_search_this_list">Tìm trong danh sách này</string>
+    <string name="library_search_hint">Tìm mọi thứ trong thư viện</string>
+    <string name="view_as_grid">Hiện dạng lưới</string>
+    <string name="view_as_list">Hiện dạng danh sách</string>
+    <string name="import_choose_service">Nhạc của bạn đang ở đâu?</string>
+    <string name="import_choose_service_note">Chọn dịch vụ, rồi chọn playlist muốn đưa sang.</string>
+    <string name="import_service_spotify_note">Playlist và Bài hát đã thích</string>
+    <string name="import_service_apple_note">Playlist, yêu thích và bài hát trong thư viện</string>
+    <string name="import_service_youtube_note">Có sẵn rồi: playlist trong tài khoản tự hiện ra</string>
+    <string name="import_or">hoặc</string>
+    <string name="import_link_card">Từ link playlist</string>
+    <string name="import_link_note">Spotify, Apple Music hoặc YouTube Music. Playlist công khai không cần đăng nhập.</string>
+    <string name="import_file_card">Từ một file</string>
+    <string name="import_file_note">File tạo bằng công cụ chuyển đổi của simpmusic.org</string>
+    <string name="import_from">Nhập từ %1$s</string>
+    <string name="import_sign_in_note">Đăng nhập %1$s một lần, playlist của bạn sẽ hiện ra ở đây để chọn.</string>
+    <string name="import_choose_playlists">Đưa những gì sang từ %1$s?</string>
+    <string name="import_pick_first">Chọn playlist</string>
+    <string name="import_select_all">Chọn tất cả</string>
+    <string name="import_select_none">Bỏ chọn tất cả</string>
+    <string name="import_already_here">Đã nhập rồi</string>
+    <string name="import_nothing_there">Tài khoản này không có playlist nào.</string>
+    <plurals name="import_playlists_button">
+        <item quantity="other">Nhập %1$d playlist</item>
+    </plurals>
+    <string name="create_playlist">Tạo playlist</string>
 </resources>

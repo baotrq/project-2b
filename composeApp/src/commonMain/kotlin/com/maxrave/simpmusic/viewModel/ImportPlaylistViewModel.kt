@@ -236,6 +236,11 @@ class ImportPlaylistViewModel(
         }
     }
 
+    /** Ticks exactly [sources]. */
+    fun select(sources: List<ImportSource>) {
+        _uiState.update { it.copy(selected = sources.map { source -> source.key }.toSet()) }
+    }
+
     fun importLink() {
         val state = _uiState.value
         val source = state.preview ?: state.linkSource ?: return
@@ -249,7 +254,6 @@ class ImportPlaylistViewModel(
         if (chosen.isNotEmpty()) start(chosen)
     }
 
-    fun importOne(source: ImportSource) = start(listOf(source))
 
     private fun start(sources: List<ImportSource>) {
         if (runJob?.isActive == true) return

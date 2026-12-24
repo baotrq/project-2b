@@ -1,13 +1,11 @@
 package com.maxrave.simpmusic.ui.screen.other
 
-import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,13 +13,10 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,15 +34,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -66,13 +58,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -81,32 +70,27 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import coil3.toBitmap
-import com.kyant.backdrop.highlight.Highlight
 import com.kmpalette.rememberPaletteState
-import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
-import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
-import com.maxrave.simpmusic.extension.barBlurStyle
-import com.maxrave.simpmusic.extension.titleMarquee
-import com.maxrave.simpmusic.ui.component.DownloadingIndicator
+import com.kyant.backdrop.highlight.Highlight
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.logger.Logger
-import com.maxrave.simpmusic.ui.component.SearchBarExit
-import com.maxrave.simpmusic.ui.component.SearchBarEnter
-import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
+import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.expect.ui.toImageBitmap
-import com.maxrave.simpmusic.extension.artworkScrimBrush
+import com.maxrave.simpmusic.extension.barBlurStyle
 import com.maxrave.simpmusic.extension.getColorFromPalette
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
 import com.maxrave.simpmusic.extension.getStringBlocking
 import com.maxrave.simpmusic.extension.rememberPaletteColor
+import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.DescriptionView
+import com.maxrave.simpmusic.ui.component.DownloadingIndicator
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.HeartCheckBox
 import com.maxrave.simpmusic.ui.component.LiquidGlassIconButton
@@ -114,14 +98,26 @@ import com.maxrave.simpmusic.ui.component.LoadingDialog
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.PlaylistBottomSheet
 import com.maxrave.simpmusic.ui.component.RippleIconButton
+import com.maxrave.simpmusic.ui.component.SearchBarEnter
+import com.maxrave.simpmusic.ui.component.SearchBarExit
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
+import com.maxrave.simpmusic.ui.component.detail.DetailBarButton
+import com.maxrave.simpmusic.ui.component.detail.DetailCircleButton
+import com.maxrave.simpmusic.ui.component.detail.DetailCoverHeader
+import com.maxrave.simpmusic.ui.component.detail.DetailDownloadButton
+import com.maxrave.simpmusic.ui.component.detail.DetailInset
+import com.maxrave.simpmusic.ui.component.detail.DetailLikeButton
+import com.maxrave.simpmusic.ui.component.detail.DetailTopBar
 import com.maxrave.simpmusic.ui.component.liquidGlass
+import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.DownloadForOffline
+import com.maxrave.simpmusic.ui.icon.MoreHoriz
 import com.maxrave.simpmusic.ui.icon.MoreVert
 import com.maxrave.simpmusic.ui.icon.Pause
 import com.maxrave.simpmusic.ui.icon.PlayArrow
@@ -130,7 +126,6 @@ import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
-import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.ListState
@@ -150,6 +145,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -159,10 +155,13 @@ import simpmusic.composeapp.generated.resources.baseline_downloaded
 import simpmusic.composeapp.generated.resources.downloaded
 import simpmusic.composeapp.generated.resources.downloading
 import simpmusic.composeapp.generated.resources.error
+import simpmusic.composeapp.generated.resources.liked_songs_count
+import simpmusic.composeapp.generated.resources.more
 import simpmusic.composeapp.generated.resources.no_description
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.radio
 import simpmusic.composeapp.generated.resources.search
+import simpmusic.composeapp.generated.resources.shuffle
 import simpmusic.composeapp.generated.resources.unlimited
 
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalMaterial3Api::class)
@@ -392,166 +391,72 @@ fun PlaylistScreen(
                                         horizontalAlignment = Alignment.Start,
                                     ) {
                                         if (isPortrait) {
-                                            // Apple Music-style: edge-to-edge artwork + liquid glass buttons.
-                                            // Glass buttons MUST be siblings of the backdrop source (not children)
-                                            // to avoid render feedback loop / RuntimeShader crash.
-                                            val artworkBackdrop = rememberBackdrop(Color.Black)
-                                            Box(
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxWidth()
-                                                        .height((screenInfo.hDP / 2).dp),
-                                            ) {
-                                                // Inner Box — backdrop SOURCE (artwork + overlays only, NO glass)
-                                                Box(modifier = Modifier.fillMaxSize().layerBackdrop(artworkBackdrop)) {
-                                                    AsyncImage(
-                                                        model =
-                                                            ImageRequest
-                                                                .Builder(LocalPlatformContext.current)
-                                                                .data(data.thumbnail)
-                                                                .diskCachePolicy(CachePolicy.ENABLED)
-                                                                .memoryCachePolicy(CachePolicy.ENABLED)
-                                                                .diskCacheKey(data.thumbnail)
-                                                                .memoryCacheKey(data.thumbnail)
-                                                                .crossfade(550)
-                                                                .build(),
-                                                        placeholder = rememberHolderPainter(),
-                                                        error = rememberHolderPainter(),
-                                                        contentDescription = null,
-                                                        contentScale = ContentScale.Crop,
-                                                        onSuccess = {
-                                                            bitmap = it.result.image.toImageBitmap()
+                                            val isThisPlaying = isPlaying && playingPlaylistId == data.id
+                                            DetailCoverHeader(
+                                                listState = lazyState,
+                                                pageColor = mutedPaletteBg,
+                                                title = data.title,
+                                                subtitle = data.author.name,
+                                                onSubtitleClick =
+                                                    data.author.id.takeIf { it.isNotEmpty() }?.let { id ->
+                                                        { navController.navigate(ArtistDestination(id)) }
+                                                    },
+                                                stats =
+                                                    listOf(
+                                                        stringResource(if (data.isRadio) Res.string.radio else Res.string.playlist),
+                                                        data.year.toString(),
+                                                        if (data.isRadio) {
+                                                            stringResource(Res.string.unlimited)
+                                                        } else {
+                                                            pluralStringResource(Res.plurals.liked_songs_count, data.trackCount, data.trackCount)
                                                         },
-                                                        modifier = Modifier.fillMaxSize(),
-                                                    )
-                                                    // Scrim spans 70% of the artwork (not a fixed 200dp): the
-                                                    // shorter the ramp, the steeper the alpha, and a steep ramp
-                                                    // is what makes the fade read as an edge. See
-                                                    // artworkScrimBrush for the curve itself.
-                                                    Box(
-                                                        modifier =
-                                                            Modifier
-                                                                .fillMaxWidth()
-                                                                .height((screenInfo.hDP * 0.35f).dp)
-                                                                .align(Alignment.BottomCenter)
-                                                                .background(artworkScrimBrush(mutedPaletteBg)),
-                                                    )
-                                                    Column(
-                                                        modifier =
-                                                            Modifier
-                                                                .align(Alignment.BottomCenter)
-                                                                .fillMaxWidth()
-                                                                .padding(horizontal = 20.dp)
-                                                                .padding(bottom = 16.dp),
-                                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                                    ) {
-                                                        Text(
-                                                            text = data.title,
-                                                            style = typo().titleLarge,
-                                                            color = Color.White,
-                                                            maxLines = 2,
-                                                            textAlign = TextAlign.Center,
-                                                        )
-                                                        Spacer(modifier = Modifier.height(4.dp))
-                                                        CompositionLocalProvider(
-                                                            LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
-                                                        ) {
-                                                            TextButton(
-                                                                modifier =
-                                                                    Modifier
-                                                                        .wrapContentHeight()
-                                                                        .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
-                                                                contentPadding = PaddingValues(vertical = 1.dp),
-                                                                onClick = {
-                                                                    if (data.author.id.isNotEmpty()) {
-                                                                        navController.navigate(
-                                                                            ArtistDestination(
-                                                                                data.author.id,
-                                                                            ),
-                                                                        )
-                                                                    }
-                                                                },
-                                                            ) {
-                                                                Text(
-                                                                    text = data.author.name,
-                                                                    style = typo().titleSmall,
-                                                                    color = Color.White,
-                                                                    textAlign = TextAlign.Center,
-                                                                )
-                                                            }
-                                                        }
-                                                        Spacer(modifier = Modifier.height(2.dp))
-                                                        Text(
-                                                            text = "${
-                                                                if (data.isRadio) {
-                                                                    stringResource(Res.string.radio)
-                                                                } else {
-                                                                    stringResource(Res.string.playlist)
-                                                                }
-                                                            } • ${data.year}",
-                                                            style = typo().bodyMedium,
-                                                            color = Color(0xC4FFFFFF),
-                                                            textAlign = TextAlign.Center,
-                                                        )
+                                                    ).filter { it.isNotBlank() && it != "null" }.joinToString(" · "),
+                                                isPlaying = isThisPlaying,
+                                                onPlayClick = {
+                                                    if (isThisPlaying) {
+                                                        sharedViewModel.onUIEvent(UIEvent.PlayPause)
+                                                    } else {
+                                                        viewModel.onUIEvent(PlaylistUIEvent.PlayAll)
                                                     }
+                                                },
+                                                cover = {
+                                            AsyncImage(
+                                                model =
+                                                    ImageRequest
+                                                        .Builder(LocalPlatformContext.current)
+                                                        .data(data.thumbnail)
+                                                        .diskCachePolicy(CachePolicy.ENABLED)
+                                                        .memoryCachePolicy(CachePolicy.ENABLED)
+                                                        .diskCacheKey(data.thumbnail)
+                                                        .memoryCacheKey(data.thumbnail)
+                                                        .crossfade(550)
+                                                        .build(),
+                                                placeholder = rememberHolderPainter(),
+                                                error = rememberHolderPainter(),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                onSuccess = { result -> bitmap = result.result.image.toImageBitmap() },
+                                                modifier = it,
+                                            )
+                                                },
+                                            ) {
+                                                if (!data.isRadio) {
+                                                    DetailCircleButton(
+                                                        SimpIcons.Shuffle,
+                                                        stringResource(Res.string.shuffle),
+                                                        { viewModel.onUIEvent(PlaylistUIEvent.Shuffle) },
+                                                        spin = true,
+                                                    )
                                                 }
-                                                // Back + Heart + Search button overlays on artwork top — liquid glass
-                                                Row(
-                                                    modifier =
-                                                        Modifier
-                                                            .align(Alignment.TopCenter)
-                                                            .fillMaxWidth()
-                                                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                                                            .windowInsetsPadding(WindowInsets.statusBars),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                ) {
-                                                    LiquidGlassIconButton(
-                                                        backdrop = artworkBackdrop,
-                                                        imageVector = SimpIcons.ArrowBackIosNew,
-                                                        modifier =
-                                                            Modifier
-                                                                .size(48.dp),
-                                                    ) {
-                                                        navController.navigateUp()
-                                                    }
-                                                    Spacer(Modifier.weight(1f))
-                                                    Row(
-                                                        modifier =
-                                                            Modifier
-                                                                .height(48.dp)
-                                                                .liquidGlass(artworkBackdrop, RoundedCornerShape(24.dp)),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                    ) {
-                                                        // Radios too: saving one keeps its id, title and artwork, and it opens rebuilt.
-                                                        Box(
-                                                            modifier = Modifier.size(48.dp),
-                                                            contentAlignment = Alignment.Center,
-                                                        ) {
-                                                            HeartCheckBox(
-                                                                size = 28,
-                                                                checked = liked,
-                                                                onStateChange = {
-                                                                    viewModel.onUIEvent(PlaylistUIEvent.Favorite)
-                                                                },
-                                                            )
-                                                        }
-                                                        IconButton(
-                                                            onClick = {
-                                                                showSearchBar = !showSearchBar
-                                                            },
-                                                        ) {
-                                                            Icon(SimpIcons.Search, null, tint = Color.White)
-                                                        }
-                                                        IconButton(
-                                                            onClick = onPlaylistMoreClick,
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = SimpIcons.MoreVert,
-                                                                contentDescription = "More",
-                                                                tint = Color.White,
-                                                            )
-                                                        }
-                                                    }
+                                                DetailCircleButton(SimpIcons.Search, stringResource(Res.string.search), { showSearchBar = true })
+                                                // Radios too: saving one keeps its id, title and artwork, and it opens rebuilt.
+                                                DetailLikeButton(liked) { viewModel.onUIEvent(PlaylistUIEvent.Favorite) }
+                                                if (!data.isRadio) {
+                                                    DetailDownloadButton(
+                                                        state = downloadState,
+                                                        onDownload = { viewModel.onUIEvent(PlaylistUIEvent.Download) },
+                                                        onMessage = { viewModel.makeToast(it) },
+                                                    )
                                                 }
                                             }
                                         } else {
@@ -855,150 +760,9 @@ fun PlaylistScreen(
                                                     .fillMaxWidth()
                                                     .wrapContentHeight(),
                                         ) {
-                                            Column(Modifier.padding(horizontal = 32.dp)) {
-                                                if (isPortrait) {
-                                                    // Apple Music-style action row:
-                                                    // [Shuffle][Play pill][Download/More] (cluster centered, all 48dp matching size)
-                                                    val isThisPlaying = isPlaying && playingPlaylistId == data.id
-                                                    Row(
-                                                        modifier =
-                                                            Modifier
-                                                                .fillMaxWidth()
-                                                                .padding(vertical = 8.dp),
-                                                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                    ) {
-                                                        if (!data.isRadio) {
-                                                            Box(
-                                                                modifier =
-                                                                    Modifier
-                                                                        .size(48.dp)
-                                                                        .clip(CircleShape)
-                                                                        .background(Color.White.copy(alpha = 0.12f))
-                                                                        .clickable {
-                                                                            viewModel.onUIEvent(PlaylistUIEvent.Shuffle)
-                                                                        },
-                                                                contentAlignment = Alignment.Center,
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = SimpIcons.Shuffle,
-                                                                    contentDescription = "Shuffle",
-                                                                    tint = Color.White,
-                                                                    modifier = Modifier.size(22.dp),
-                                                                )
-                                                            }
-                                                        }
-                                                        Box(
-                                                            modifier =
-                                                                Modifier
-                                                                    .height(48.dp)
-                                                                    .widthIn(min = 110.dp)
-                                                                    .clip(CircleShape)
-                                                                    .background(Color.White)
-                                                                    .clickable {
-                                                                        if (isThisPlaying) {
-                                                                            sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                                                                        } else {
-                                                                            viewModel.onUIEvent(PlaylistUIEvent.PlayAll)
-                                                                        }
-                                                                    }.padding(horizontal = 20.dp),
-                                                            contentAlignment = Alignment.Center,
-                                                        ) {
-                                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                                Icon(
-                                                                    imageVector =
-                                                                        if (isThisPlaying) SimpIcons.Pause else SimpIcons.PlayArrow,
-                                                                    contentDescription = null,
-                                                                    tint = Color.Black,
-                                                                    modifier = Modifier.size(22.dp),
-                                                                )
-                                                                Spacer(modifier = Modifier.width(4.dp))
-                                                                Text(
-                                                                    text = if (isThisPlaying) "Pause" else "Play",
-                                                                    color = Color.Black,
-                                                                    style = typo().labelLarge,
-                                                                )
-                                                            }
-                                                        }
-                                                        if (!data.isRadio) {
-                                                            Box(
-                                                                modifier =
-                                                                    Modifier
-                                                                        .size(48.dp)
-                                                                        .clip(CircleShape)
-                                                                        .background(Color.White.copy(alpha = 0.12f)),
-                                                                contentAlignment = Alignment.Center,
-                                                            ) {
-                                                                Crossfade(targetState = downloadState) { state ->
-                                                                    when (state) {
-                                                                        DownloadState.STATE_DOWNLOADED -> {
-                                                                            Box(
-                                                                                modifier =
-                                                                                    Modifier
-                                                                                        .fillMaxSize()
-                                                                                        .clickable {
-                                                                                            viewModel.makeToast(
-                                                                                                getStringBlocking(Res.string.downloaded),
-                                                                                            )
-                                                                                        },
-                                                                                contentAlignment = Alignment.Center,
-                                                                            ) {
-                                                                                Icon(
-                                                                                    painter = painterResource(Res.drawable.baseline_downloaded),
-                                                                                    tint = Color(0xFF00A0CB),
-                                                                                    contentDescription = "",
-                                                                                    modifier = Modifier.size(22.dp),
-                                                                                )
-                                                                            }
-                                                                        }
-
-                                                                        DownloadState.STATE_DOWNLOADING -> {
-                                                                            Box(
-                                                                                modifier =
-                                                                                    Modifier
-                                                                                        .fillMaxSize()
-                                                                                        .clickable {
-                                                                                            viewModel.makeToast(
-                                                                                                getStringBlocking(Res.string.downloading),
-                                                                                            )
-                                                                                        },
-                                                                                contentAlignment = Alignment.Center,
-                                                                            ) {
-                                                                                DownloadingIndicator(
-                                                                                    modifier = Modifier.size(28.dp),
-                                                                                )
-                                                                            }
-                                                                        }
-
-                                                                        else -> {
-                                                                            Box(
-                                                                                modifier =
-                                                                                    Modifier
-                                                                                        .fillMaxSize()
-                                                                                        .clickable {
-                                                                                            Logger.w(
-                                                                                                "PlaylistScreen",
-                                                                                                "downloadState: $downloadState",
-                                                                                            )
-                                                                                            viewModel.onUIEvent(PlaylistUIEvent.Download)
-                                                                                        },
-                                                                                contentAlignment = Alignment.Center,
-                                                                            ) {
-                                                                                Icon(
-                                                                                    imageVector = SimpIcons.DownloadForOffline,
-                                                                                    tint = Color.White,
-                                                                                    contentDescription = "Download",
-                                                                                    modifier = Modifier.size(22.dp),
-                                                                                )
-                                                                            }
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
+                                            Column(Modifier.padding(horizontal = if (isPortrait) DetailInset else 32.dp)) {
                                                 val uriHandler = LocalUriHandler.current
+                                                if (!isPortrait || !state.data.description.isNullOrBlank()) {
                                                 DescriptionView(
                                                     modifier =
                                                         Modifier
@@ -1019,6 +783,9 @@ fun PlaylistScreen(
                                                         uriHandler.openUri(url)
                                                     },
                                                 )
+                                                }
+                                                // Portrait counts them in the header.
+                                                if (!isPortrait) {
                                                 Text(
                                                     text =
                                                         if (data.isRadio) {
@@ -1034,6 +801,7 @@ fun PlaylistScreen(
                                                     style = typo().bodyMedium,
                                                     modifier = Modifier.padding(vertical = 8.dp),
                                                 )
+                                                }
                                             }
                                         }
                                     }
@@ -1098,13 +866,6 @@ fun PlaylistScreen(
                                         onLongClick = { selectionState.start(it) },
                                         onSelectToggle = { selectionState.toggle(it) },
                                         modifier = Modifier,
-                                    )
-                                }
-                                if (index < filteredTrack.size - 1) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(start = 72.dp, end = 16.dp),
-                                        thickness = 0.5.dp,
-                                        color = Color.White.copy(alpha = 0.12f),
                                     )
                                 }
                             }
@@ -1331,8 +1092,36 @@ fun PlaylistScreen(
                             ),
                     )
                 }
+    if (isPortrait && !showSearchBar && !selectionState.isActive) {
+        DetailTopBar(
+            listState = lazyState,
+            pageColor = mutedPaletteBg,
+            onBack = { navController.navigateUp() },
+            cover = {
+                                            AsyncImage(
+                                                model =
+                                                    ImageRequest
+                                                        .Builder(LocalPlatformContext.current)
+                                                        .data(data.thumbnail)
+                                                        .diskCachePolicy(CachePolicy.ENABLED)
+                                                        .memoryCachePolicy(CachePolicy.ENABLED)
+                                                        .diskCacheKey(data.thumbnail)
+                                                        .memoryCacheKey(data.thumbnail)
+                                                        .crossfade(550)
+                                                        .build(),
+                                                placeholder = rememberHolderPainter(),
+                                                error = rememberHolderPainter(),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = it,
+                                            )
+            },
+        ) {
+            DetailBarButton(SimpIcons.MoreHoriz, stringResource(Res.string.more)) { playlistBottomSheetShow = true }
+        }
+    }
                 AnimatedVisibility(
-                    visible = shouldHideTopBar && !showSearchBar && !selectionState.isActive,
+                    visible = !isPortrait && shouldHideTopBar && !showSearchBar && !selectionState.isActive,
                     enter = fadeIn() + slideInVertically(),
                     exit = fadeOut() + slideOutVertically(),
                 ) {

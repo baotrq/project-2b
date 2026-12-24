@@ -8,13 +8,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -22,8 +18,6 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import com.maxrave.simpmusic.Platform
-import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.WrappedDestination
@@ -43,16 +37,8 @@ import com.maxrave.simpmusic.ui.screen.player.FullscreenPlayer
 internal inline fun <reified T : Any> NavGraphBuilder.screen(
     crossinline content: @Composable (NavBackStackEntry) -> Unit,
 ) {
-    composable<T> { entry ->
-        if (getPlatform() == Platform.Android) {
-            // Predictive back scales the destination. Its background must move with it.
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                content(entry)
-            }
-        } else {
-            content(entry)
-        }
-    }
+    // Upstream paints each page's own background here, for a gesture that shrinks pages. Ours slide.
+    composable<T> { entry -> content(entry) }
 }
 
 @Composable
@@ -83,6 +69,15 @@ fun AppNavigationGraph(
             fadeIn(initialAlpha = SLIDE_FADE) + slideInHorizontally { it * slideDirection(pop = true) }
         },
         popExitTransition = {
+            fadeOut(targetAlpha = SLIDE_FADE) + slideOutHorizontally { -it * slideDirection(pop = true) }
+        },
+        // The back gesture has its own pair since navigation 2.10, which shrinks the page into the
+        // middle unless it is told otherwise. Until 2.9 it simply played the pop pair above, springs
+        // and all, so these are the same two, word for word. Change them together.
+        predictivePopEnterTransition = { _ ->
+            fadeIn(initialAlpha = SLIDE_FADE) + slideInHorizontally { it * slideDirection(pop = true) }
+        },
+        predictivePopExitTransition = { _ ->
             fadeOut(targetAlpha = SLIDE_FADE) + slideOutHorizontally { -it * slideDirection(pop = true) }
         },
     ) {

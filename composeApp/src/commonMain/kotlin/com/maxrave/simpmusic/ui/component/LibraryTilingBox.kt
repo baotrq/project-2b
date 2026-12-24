@@ -37,8 +37,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.maxrave.domain.data.model.library.LibraryCollectionPreview
 import com.maxrave.domain.data.model.library.LibraryOverview
-import com.maxrave.simpmusic.Platform
-import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.ui.component.detail.DetailInset
 import com.maxrave.simpmusic.ui.component.taste.libraryCardColor
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
@@ -47,19 +46,16 @@ import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import simpmusic.composeapp.generated.resources.playlists
-import simpmusic.composeapp.generated.resources.library_playlist_count
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.cached
 import simpmusic.composeapp.generated.resources.downloaded
 import simpmusic.composeapp.generated.resources.favorite
 import simpmusic.composeapp.generated.resources.followed
 import simpmusic.composeapp.generated.resources.library_artist_count
 import simpmusic.composeapp.generated.resources.library_favorite_empty_hint
+import simpmusic.composeapp.generated.resources.library_playlist_count
 import simpmusic.composeapp.generated.resources.liked_songs_count
 import simpmusic.composeapp.generated.resources.most_played
-import simpmusic.composeapp.generated.resources.replay_mix
-import simpmusic.composeapp.generated.resources.replay_mix_subtitle
+import simpmusic.composeapp.generated.resources.playlists
 
 /**
  * The collections at the top of the Your library tab: Favorite as the wide card, Replay Mix as a
@@ -74,8 +70,6 @@ fun LibraryTilingBox(
     navController: NavController,
     overview: LibraryOverview?,
     playlists: LibraryCollectionPreview?,
-    replayMix: LibraryCollectionPreview? = null,
-    showReplayMix: Boolean = false,
     onOpenPlaylists: () -> Unit,
 ) {
     val container = libraryCardColor()
@@ -113,7 +107,7 @@ fun LibraryTilingBox(
         ) { open(LibraryDynamicPlaylistType.Downloaded) }
     }
     Column(
-        modifier = Modifier.fillMaxWidth().padding(10.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = DetailInset),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         val favorite = overview?.favorite
@@ -130,14 +124,6 @@ fun LibraryTilingBox(
             preview = favorite,
             container = container,
         ) { open(LibraryDynamicPlaylistType.Favorite) }
-        if (showReplayMix) {
-            WideCard(
-                title = Res.string.replay_mix,
-                subtitle = replayMix?.let { stringResource(Res.string.replay_mix_subtitle) },
-                preview = replayMix,
-                container = container,
-            ) { open(LibraryDynamicPlaylistType.ReplayMix) }
-        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             followedCard(Modifier.weight(1f))
             mostPlayedCard(Modifier.weight(1f))

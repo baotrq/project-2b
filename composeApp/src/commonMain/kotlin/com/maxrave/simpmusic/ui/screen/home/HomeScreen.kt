@@ -1277,9 +1277,11 @@ private const val CHIP_FADE_STEPS = 24
 
 /** The avatar at the start of Home's header. It opens [AccountPopup], which grows out of it. */
 @Composable
-private fun HomeAccountButton(
+internal fun HomeAccountButton(
     accountName: String?,
     thumbnailUrl: String?,
+    // The Create pill's height, as Apple sizes an avatar like the glass buttons beside it.
+    size: Dp = 44.dp,
 ) {
     var bounds by remember { mutableStateOf(Rect.Zero) }
     // Sign-out blanks the stored account name, so a blank name is the signed-out state.
@@ -1287,8 +1289,7 @@ private fun HomeAccountButton(
     AccountAvatar(
         signedIn = signedIn,
         thumbnailUrl = thumbnailUrl,
-        // The Create pill's height, as Apple sizes an avatar like the glass buttons beside it.
-        size = 44.dp,
+        size = size,
         contentDescription = if (signedIn) accountName else stringResource(Res.string.guest),
         modifier =
             Modifier

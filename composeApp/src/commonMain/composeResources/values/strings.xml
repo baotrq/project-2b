@@ -1703,4 +1703,35 @@
     <string name="help_report_bug_description">GitHub issues</string>
     <string name="help_reddit">Reddit</string>
     <string name="help_reddit_description">r/simpmusic_app</string>
+    <string name="detail_play">Play</string>
+    <string name="detail_pause">Pause</string>
+    <string name="detail_back">Back</string>
+    <string name="detail_clear">Clear</string>
+    <string name="library_search_this_list">Search this list</string>
+    <string name="library_search_hint">Search anything in your library</string>
+    <string name="view_as_grid">Show as a grid</string>
+    <string name="view_as_list">Show as a list</string>
+    <string name="import_choose_service">Where is your music?</string>
+    <string name="import_choose_service_note">Pick a service, then choose the playlists to bring over.</string>
+    <string name="import_service_spotify_note">Playlists and Liked Songs</string>
+    <string name="import_service_apple_note">Playlists, favorites and library songs</string>
+    <string name="import_service_youtube_note">Already here: your account playlists show up by themselves</string>
+    <string name="import_or">or</string>
+    <string name="import_link_card">From a playlist link</string>
+    <string name="import_link_note">Spotify, Apple Music or YouTube Music. No login needed for public playlists.</string>
+    <string name="import_file_card">From a file</string>
+    <string name="import_file_note">One made by the simpmusic.org converter</string>
+    <string name="import_from">Import from %1$s</string>
+    <string name="import_sign_in_note">Log in to %1$s once and your playlists show up here to choose from.</string>
+    <string name="import_choose_playlists">What should come over from %1$s?</string>
+    <string name="import_pick_first">Choose playlists</string>
+    <string name="import_select_all">Select all</string>
+    <string name="import_select_none">Select none</string>
+    <string name="import_already_here">Already imported</string>
+    <string name="import_nothing_there">There are no playlists in this account.</string>
+    <plurals name="import_playlists_button">
+        <item quantity="one">Import %1$d playlist</item>
+        <item quantity="other">Import %1$d playlists</item>
+    </plurals>
+    <string name="create_playlist">Create a playlist</string>
 </resources>

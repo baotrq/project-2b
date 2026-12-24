@@ -1,14 +1,13 @@
 package com.maxrave.simpmusic.viewModel
 
-import org.koin.core.component.inject
-import com.maxrave.domain.repository.PlaylistImportRepository
-import com.maxrave.simpmusic.extension.removeIfCompat
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.common.LibraryChipType
 import com.maxrave.domain.data.entities.AlbumEntity
+import com.maxrave.domain.data.entities.ArtistEntity
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
+import com.maxrave.domain.data.entities.PodcastsEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.library.LibraryCollectionPreview
 import com.maxrave.domain.data.model.library.LibraryOverview
@@ -19,28 +18,34 @@ import com.maxrave.domain.data.type.PlaylistType
 import com.maxrave.domain.data.type.RecentlyType
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.mediaservice.handler.PlaylistType as QueuePlaylistType
+import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.AnalyticsRepository
+import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
+import com.maxrave.domain.repository.PlaylistImportRepository
 import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.PodcastRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.isRadioPlaylistId
+import com.maxrave.domain.utils.toTrack
+import com.maxrave.simpmusic.extension.removeIfCompat
 import com.maxrave.simpmusic.ui.component.IMPORT_BANNER_DISMISSED_KEY
+import com.maxrave.simpmusic.ui.component.searchKey
 import com.maxrave.simpmusic.ui.screen.home.analytics.monthFullNameResource
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -48,9 +53,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -59,13 +67,27 @@ import kotlinx.datetime.atTime
 import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
-import simpmusic.composeapp.generated.resources.liked_added_spotify
-import simpmusic.composeapp.generated.resources.liked_added_youtube
+import org.koin.core.component.inject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.added_local_playlist
+import simpmusic.composeapp.generated.resources.liked_added_spotify
+import simpmusic.composeapp.generated.resources.liked_added_youtube
+import simpmusic.composeapp.generated.resources.radio
 import simpmusic.composeapp.generated.resources.wrapped_recap_month
 import simpmusic.composeapp.generated.resources.wrapped_recap_month_year
 import simpmusic.composeapp.generated.resources.youtube_liked_music
+
+/** The library search's answer, best match first in each kind. */
+data class LibrarySearchResults(
+    val songs: List<SongEntity>,
+    val artists: List<ArtistEntity>,
+    val albums: List<AlbumEntity>,
+    val playlists: List<PlaylistType>,
+) {
+    val isEmpty: Boolean get() = songs.isEmpty() && artists.isEmpty() && albums.isEmpty() && playlists.isEmpty()
+}
+
+private const val MAX_SONG_RESULTS = 100
 
 class LibraryViewModel(
     private val dataStoreManager: DataStoreManager,
@@ -163,9 +185,93 @@ class LibraryViewModel(
                 LibraryCollectionPreview(newest.size, newest.mapNotNull { it.thumbnail?.takeIf(String::isNotBlank) }.take(3))
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** The Replay Mix card's count and top artwork, read each time the screen is shown: it changes daily. */
-    private val _replayMixPreview: MutableStateFlow<LibraryCollectionPreview?> = MutableStateFlow(null)
-    val replayMixPreview: StateFlow<LibraryCollectionPreview?> get() = _replayMixPreview.asStateFlow()
+    val accountName: StateFlow<String?> =
+        dataStoreManager.getString("AccountName").stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val artistRepository: ArtistRepository by inject()
+
+    private val _searchQuery = MutableStateFlow("")
+
+    /** What is typed in the library's own search. */
+    val searchQuery: StateFlow<String> get() = _searchQuery.asStateFlow()
+
+    /** Plays [song] as the start of its own radio, as a tap in Recently added does. */
+    fun playAsRadio(song: SongEntity) {
+        val track = song.toTrack()
+        setQueueData(
+            QueueData.Data(
+                listTracks = arrayListOf(track),
+                firstPlayedTrack = track,
+                playlistId = "RDAMVM${song.videoId}",
+                playlistName = "\"${song.title}\" ${getString(Res.string.radio)}",
+                playlistType = QueuePlaylistType.RADIO,
+                continuation = null,
+            ),
+        )
+        loadMediaItem(song, type = Config.SONG_CLICK, index = 0)
+    }
+
+    fun setSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    /** What the search found; null while nothing is typed, and until the first answer lands. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val searchResults: StateFlow<LibrarySearchResults?> =
+        _searchQuery
+            .map { searchKey(it.trim()) }
+            .distinctUntilChanged()
+            .mapLatest { key ->
+                if (key.isBlank()) return@mapLatest null
+                // A letter typed meanwhile cancels this one.
+                delay(120)
+                withContext(Dispatchers.Default) { searchLibrary(key) }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private suspend fun searchLibrary(key: String): LibrarySearchResults {
+        // Lower is better; null is no match. A name that starts with the words comes first.
+        fun rank(
+            title: String,
+            others: List<String> = emptyList(),
+        ): Int? {
+            val name = searchKey(title)
+            return when {
+                name.startsWith(key) -> 0
+                name.contains(" $key") -> 1
+                name.contains(key) -> 2
+                others.any { searchKey(it).contains(key) } -> 3
+                else -> null
+            }
+        }
+
+        fun <T> List<T>.matching(rankOf: (T) -> Int?): List<T> =
+            mapNotNull { item -> rankOf(item)?.let { it to item } }.sortedBy { it.first }.map { it.second }
+
+        val playlists: List<PlaylistType> =
+            localPlaylistRepository.observeAllLocalPlaylists().first() +
+                playlistRepository.getLikedPlaylists().first() +
+                podcastRepository.getFavoritePodcasts().first()
+        return LibrarySearchResults(
+            songs =
+                songRepository
+                    .getAllSongs(Int.MAX_VALUE)
+                    .first()
+                    .filter { it.inLibrary != Config.REMOVED_SONG_DATE_TIME }
+                    .matching { rank(it.title, it.artistName.orEmpty()) }
+                    .take(MAX_SONG_RESULTS),
+            artists = artistRepository.getFollowedArtists().first().matching { rank(it.name) },
+            albums = albumRepository.getLikedAlbums().first().matching { rank(it.title, it.artistName.orEmpty()) },
+            playlists =
+                playlists.matching {
+                    when (it) {
+                        is LocalPlaylistEntity -> rank(it.title)
+                        is PlaylistEntity -> rank(it.title, listOfNotNull(it.author))
+                        is PodcastsEntity -> rank(it.title, listOf(it.authorName))
+                        else -> null
+                    }
+                },
+        )
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val youtubeLoggedIn = dataStoreManager.loggedIn.mapLatest { it == DataStoreManager.TRUE }
@@ -204,12 +310,6 @@ class LibraryViewModel(
         }
     }
 
-    fun refreshReplayMixPreview() {
-        viewModelScope.launch {
-            val songs = loadReplayMixSongs(analyticsRepository, songRepository)
-            _replayMixPreview.value = LibraryCollectionPreview(songs.size, songs.mapNotNull { it.thumbnails }.take(3))
-        }
-    }
     fun setCurrentScreen(chipType: LibraryChipType) {
         screenChosen = true
         _currentScreen.value = chipType

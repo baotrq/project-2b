@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,11 +52,13 @@ import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.data.type.LibraryType
 import com.maxrave.domain.data.type.PlaylistType
 import com.maxrave.domain.data.type.RecentlyType
+import com.maxrave.domain.mediaservice.handler.PlaylistType as DomainPlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.utils.connectArtists
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.extension.titleMarquee
+import com.maxrave.simpmusic.ui.component.detail.DetailInset
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionState
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
@@ -78,7 +81,6 @@ import simpmusic.composeapp.generated.resources.no_favorite_playlists
 import simpmusic.composeapp.generated.resources.no_playlists_downloaded
 import simpmusic.composeapp.generated.resources.radio
 import simpmusic.composeapp.generated.resources.recently_added
-import com.maxrave.domain.mediaservice.handler.PlaylistType as DomainPlaylistType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,7 +125,7 @@ fun LibraryItem(
         }
         Column {
             Row(
-                modifier = Modifier.padding(top = 15.dp, start = 10.dp, end = 10.dp),
+                modifier = Modifier.padding(top = 18.dp, start = DetailInset, end = DetailInset),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -247,6 +249,7 @@ fun LibraryItem(
                                     top = 10.dp,
                                 ).mouseDragScroll(canvasRowState),
                             state = canvasRowState,
+                            contentPadding = PaddingValues(horizontal = 14.dp),
                         ) {
                             items(state.data) { item ->
                                 val song = item as? SongEntity ?: return@items

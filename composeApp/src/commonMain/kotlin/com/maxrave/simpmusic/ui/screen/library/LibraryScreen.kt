@@ -2,10 +2,6 @@ package com.maxrave.simpmusic.ui.screen.library
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -14,52 +10,58 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.maxrave.common.LibraryChipType
-import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.taste.TasteProfile
 import com.maxrave.domain.utils.LocalResource
+import com.maxrave.domain.utils.Telemetry
 import com.maxrave.logger.Logger
-import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
@@ -68,37 +70,37 @@ import com.maxrave.simpmusic.extension.copy
 import com.maxrave.simpmusic.extension.isScrollingUp
 import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
-import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.Chip
 import com.maxrave.simpmusic.ui.component.CreateLocalPlaylistSheet
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.GridLibraryPlaylist
+import com.maxrave.simpmusic.ui.component.ImportBanner
 import com.maxrave.simpmusic.ui.component.LibraryItem
 import com.maxrave.simpmusic.ui.component.LibraryItemState
 import com.maxrave.simpmusic.ui.component.LibraryItemType
-import com.maxrave.simpmusic.ui.component.ImportBanner
 import com.maxrave.simpmusic.ui.component.LibraryTilingBox
-import com.maxrave.simpmusic.ui.component.taste.ShareTasteSheet
-import com.maxrave.simpmusic.ui.component.taste.TasteCard
-import com.maxrave.simpmusic.ui.component.ListenTogetherIconButton
+import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.RippleIconButton
+import com.maxrave.simpmusic.ui.component.detail.DetailInset
+import com.maxrave.simpmusic.ui.component.detail.SearchCapsule
+import com.maxrave.simpmusic.ui.component.librarySearchResults
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
-import com.maxrave.simpmusic.ui.icon.Groups
+import com.maxrave.simpmusic.ui.component.taste.ShareTasteSheet
+import com.maxrave.simpmusic.ui.component.taste.TasteCard
 import com.maxrave.simpmusic.ui.icon.History
 import com.maxrave.simpmusic.ui.icon.Notifications
-import com.maxrave.simpmusic.ui.icon.PeopleAlt
 import com.maxrave.simpmusic.ui.icon.SimpIcons
-import com.maxrave.simpmusic.ui.navigation.destination.library.ImportPlaylistDestination
-import com.maxrave.simpmusic.ui.navigation.destination.library.PlaylistsDestination
-import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestination
-import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.RecentlySongsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
+import com.maxrave.simpmusic.ui.navigation.destination.library.ImportPlaylistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.library.PlaylistsDestination
+import com.maxrave.simpmusic.ui.screen.home.HomeAccountButton
 import com.maxrave.simpmusic.ui.theme.LocalDesktopShell
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.LibraryViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
@@ -109,16 +111,16 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import org.jetbrains.compose.resources.painterResource
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.chart
 import simpmusic.composeapp.generated.resources.downloaded_playlists
 import simpmusic.composeapp.generated.resources.favorite_playlists
 import simpmusic.composeapp.generated.resources.favorite_podcasts
 import simpmusic.composeapp.generated.resources.library
+import simpmusic.composeapp.generated.resources.library_search_hint
 import simpmusic.composeapp.generated.resources.mix_for_you
 import simpmusic.composeapp.generated.resources.no_YouTube_playlists
 import simpmusic.composeapp.generated.resources.no_charts_found
@@ -160,10 +162,10 @@ fun LibraryScreen(
     val libraryOverview by viewModel.libraryOverview.collectAsStateWithLifecycle()
     val playlistsPreview by viewModel.playlistsPreview.collectAsStateWithLifecycle()
     val importBannerVisible by viewModel.importBannerVisible.collectAsStateWithLifecycle()
-    val replayMixPreview by viewModel.replayMixPreview.collectAsStateWithLifecycle()
-    LaunchedEffect(localTrackingEnabled) {
-        if (localTrackingEnabled) viewModel.refreshReplayMixPreview()
-    }
+    val accountName by viewModel.accountName.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
+    var searchedSong by remember { mutableStateOf<SongEntity?>(null) }
 
     val selectionState = rememberSongSelectionState()
     val selectionViewModel: SongSelectionViewModel = koinViewModel()
@@ -258,14 +260,71 @@ fun LibraryScreen(
         }
     }
 
+    // The big title folds away as the page scrolls and leaves the search field and the chips.
+    // Every chip has a list of its own, so what they scroll is added up here instead of read off one.
+    val titlePx = with(density) { TITLE_HEIGHT.toPx() }
+    val folded = remember { mutableFloatStateOf(0f) }
+    val foldTitle =
+        remember(titlePx) {
+            object : NestedScrollConnection {
+                private var scrolled = 0f
+
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    // Still pulling down with nothing left to scroll: this is the top.
+                    scrolled = if (available.y > 0f) 0f else (scrolled - consumed.y).coerceAtLeast(0f)
+                    folded.floatValue = (scrolled / titlePx).coerceIn(0f, 1f)
+                    return Offset.Zero
+                }
+
+                fun reset() {
+                    scrolled = 0f
+                    folded.floatValue = 0f
+                }
+            }
+        }
+    LaunchedEffect(currentFilter, searchQuery.isBlank()) { foldTitle.reset() }
+
     // The floating chip row refracts the page scrolling under it, so the page is the glass source and
     // the row its sibling (nesting the row inside the source is the RuntimeShader feedback loop).
     val chipBackdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
     Crossfade(
-        modifier = Modifier.then(if (LocalLiquidGlassEnabled.current) Modifier.layerBackdrop(chipBackdrop) else Modifier).hazeSource(hazeState),
-        targetState = currentFilter,
+        modifier =
+            Modifier
+                .then(if (LocalLiquidGlassEnabled.current) Modifier.layerBackdrop(chipBackdrop) else Modifier)
+                .hazeSource(hazeState)
+                .nestedScroll(foldTitle),
+        // Null while searching: the results stand in for whichever chip is open.
+        targetState = currentFilter.takeIf { searchQuery.isBlank() },
     ) { filter ->
         when (filter) {
+            null -> {
+                val resultsState = rememberLazyListState()
+                Box(Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = resultsState,
+                        contentPadding = innerPadding.copy(top = topAppBarHeight),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        librarySearchResults(
+                            results = searchResults,
+                            playingVideoId = nowPlaying,
+                            navController = navController,
+                            onPlay = viewModel::playAsRadio,
+                            onMore = { searchedSong = it },
+                        )
+                        item { EndOfPage() }
+                    }
+                    VerticalScrollBar(
+                        scrollState = resultsState,
+                        modifier = Modifier.padding(top = topAppBarHeight, bottom = DesktopMiniPlayerClearance),
+                    )
+                }
+            }
+
             LibraryChipType.YOUR_LIBRARY -> {
                 val state = rememberLazyListState()
                 val isScrollingUp by state.isScrollingUp()
@@ -302,27 +361,21 @@ fun LibraryScreen(
                             ),
                         state = state,
                     ) {
-                        // Kept in the list while hidden, so closing it folds up instead of jumping.
+                        item(key = "cards") {
+                            LibraryTilingBox(navController, libraryOverview, playlistsPreview) {
+                                navController.navigate(PlaylistsDestination)
+                            }
+                        }
+
+                        // Under what is already here. Kept in the list while hidden, so closing it
+                        // folds up instead of jumping.
                         item(key = "import_banner") {
                             ImportBanner(
                                 visible = importBannerVisible,
                                 onClick = { navController.navigate(ImportPlaylistDestination()) },
                                 onDismiss = viewModel::dismissImportBanner,
-                                modifier = Modifier.padding(start = 10.dp, top = 10.dp, end = 10.dp),
+                                modifier = Modifier.padding(start = DetailInset, top = 10.dp, end = DetailInset),
                             )
-                        }
-
-                        item {
-                            // Replay Mix is ranked from playback_event, which local tracking fills.
-                            LibraryTilingBox(
-                                navController,
-                                libraryOverview,
-                                playlistsPreview,
-                                replayMix = replayMixPreview,
-                                showReplayMix = localTrackingEnabled,
-                            ) {
-                                navController.navigate(PlaylistsDestination)
-                            }
                         }
 
                         // The reading is drawn from playback_event, so the card follows the same
@@ -336,7 +389,7 @@ fun LibraryScreen(
                                         onGenerate = tasteViewModel::generate,
                                         onOpenSettings = { navController.navigate(SettingsDestination) },
                                         onShare = { sharingTaste = it },
-                                        modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
+                                        modifier = Modifier.padding(start = DetailInset, top = 10.dp, end = DetailInset),
                                     )
                                 }
                             }
@@ -473,6 +526,9 @@ fun LibraryScreen(
             }
         }
     }
+    searchedSong?.let { song ->
+        NowPlayingBottomSheet(onDismiss = { searchedSong = null }, navController = navController, song = song)
+    }
     sharingTaste?.let { profile ->
         ShareTasteSheet(profile = profile, onDismiss = { sharingTaste = null })
     }
@@ -487,59 +543,50 @@ fun LibraryScreen(
         Modifier
             .background(Color.Transparent)
             .hazeBlur(HazeInput.Sources(hazeState), ultraThinBarStyle()).onGloballyPositioned { coordinates ->
-                topAppBarHeight = with(density) { coordinates.size.height.toDp() }
+                // Its open height: the lists keep their place while the title folds.
+                if (folded.floatValue == 0f) topAppBarHeight = with(density) { coordinates.size.height.toDp() }
             },
     ) {
-        TopAppBar(
-            title = {
+        Column(
+            Modifier
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(top = 6.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            val height = (placeable.height * (1f - folded.floatValue)).roundToInt()
+                            layout(placeable.width, height) { placeable.place(0, height - placeable.height) }
+                        }.graphicsLayer { alpha = 1f - folded.floatValue }
+                        .height(TITLE_HEIGHT)
+                        .padding(start = DetailInset, end = 20.dp),
+            ) {
                 Text(
                     text = stringResource(Res.string.library),
-                    style = typo().titleMedium,
+                    style = typo().titleLarge.copy(fontSize = scaledSp(31), letterSpacing = (-0.03).em),
                     color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
-            },
-            colors =
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                ),
-            navigationIcon = {
-                AnimatedVisibility(
-                    !accountThumbnail.isNullOrEmpty(),
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                    enter = fadeIn() + expandHorizontally(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    AsyncImage(
-                        model =
-                            ImageRequest
-                                .Builder(LocalPlatformContext.current)
-                                .data(accountThumbnail)
-                                .crossfade(550)
-                                .build(),
-                        placeholder = rememberVectorPainter(SimpIcons.PeopleAlt),
-                        error = rememberVectorPainter(SimpIcons.PeopleAlt),
-                        contentDescription = null,
-                        modifier =
-                            Modifier
-                                .size(26.dp)
-                                .clip(CircleShape),
-                    )
-                }
-            },
-            // The Library bar had no actions slot at all — added for the Listen Together entry,
-            // which the design canvas puts on Home AND Library.
-            // Fork: Notifications and Recently played moved here from Home's bar, which keeps only
-            // Settings.
-            actions = {
-                RippleIconButton(imageVector = SimpIcons.Notifications, tint = MaterialTheme.colorScheme.onBackground) {
-                    navController.navigate(NotificationDestination)
-                }
                 RippleIconButton(imageVector = SimpIcons.History, tint = MaterialTheme.colorScheme.onBackground) {
                     navController.navigate(RecentlySongsDestination)
                 }
-                ListenTogetherIconButton { navController.navigate(ListenTogetherDestination) }
-            },
-        )
+                Spacer(Modifier.width(4.dp))
+                // Notifications and Listen Together are in its popup.
+                HomeAccountButton(accountName = accountName, thumbnailUrl = accountThumbnail, size = 38.dp)
+            }
+            SearchCapsule(
+                query = searchQuery,
+                onQueryChange = viewModel::setSearchQuery,
+                placeholder = stringResource(Res.string.library_search_hint),
+                modifier = Modifier.padding(start = DetailInset, top = 4.dp, end = DetailInset, bottom = 10.dp),
+            )
+        }
         AnimatedVisibility(visible = selectionState.isActive) {
             SongSelectionTopAppBar(
                 state = selectionState,
@@ -567,7 +614,7 @@ fun LibraryScreen(
                     // A mouse drags the row on Desktop, as Home's chip row does.
                     .mouseDragScroll(chipRowState)
                     .horizontalScroll(chipRowState)
-                    .padding(horizontal = 15.dp)
+                    .padding(horizontal = DetailInset)
                     .padding(bottom = 8.dp)
                     .background(Color.Transparent),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -660,3 +707,6 @@ private val YOUR_LIBRARY_MAX_WIDTH = 842.dp
 
 /** The chips the Playlists page replaced. Their enum values stay so saved choices and old links still parse. */
 private val PLAYLIST_PAGE_CHIPS = setOf(LibraryChipType.LOCAL_PLAYLIST, LibraryChipType.YOUTUBE_MUSIC_PLAYLIST)
+
+/** The big title's row, which folds away while the page is scrolled. */
+private val TITLE_HEIGHT = 56.dp
