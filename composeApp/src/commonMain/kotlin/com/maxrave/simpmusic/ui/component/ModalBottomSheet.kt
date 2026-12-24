@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.component.lyrics.LyricsProviderSheet
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -66,7 +67,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -156,8 +156,6 @@ import com.maxrave.domain.data.model.importdata.ImportService
 import com.maxrave.domain.data.model.download.DownloadProgress
 import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.data.model.searchResult.songs.Artist
-import com.maxrave.domain.data.model.metadata.YouTubeCaptionTrack
-import com.maxrave.domain.data.model.lyrics.LyricsSource
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.AddToQueueBlock
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
@@ -214,13 +212,6 @@ import com.maxrave.simpmusic.ui.icon.Sensors
 import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.component.lyrics.TapAlongLyricsDialog
-import com.maxrave.simpmusic.ui.icon.ThumbsUpDown
-import com.maxrave.simpmusic.ui.icon.TouchApp
-import com.maxrave.simpmusic.ui.icon.Groups
-import com.maxrave.simpmusic.lyricsfix.LyricsFixes
-import androidx.compose.runtime.produceState
-import com.maxrave.simpmusic.ui.screen.player.content.canVote
-import com.maxrave.simpmusic.ui.screen.player.content.stripRichSyncTimestamps
 import com.maxrave.simpmusic.ui.icon.Speed
 import com.maxrave.simpmusic.ui.icon.Sync
 import com.maxrave.simpmusic.ui.icon.SyncDisabled
@@ -239,7 +230,6 @@ import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetUIEvent
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetViewModel
-import com.maxrave.simpmusic.viewModel.LyricsProvider
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.SleepTimerChoice
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -260,7 +250,6 @@ import simpmusic.composeapp.generated.resources.import_resync_apple_music
 import simpmusic.composeapp.generated.resources.import_resync_spotify
 import simpmusic.composeapp.generated.resources.apple_music_paste_token
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.add_lyrics
 import simpmusic.composeapp.generated.resources.add_to_a_playlist
 import simpmusic.composeapp.generated.resources.add_to_queue
 import simpmusic.composeapp.generated.resources.add_to_queue_disabled_endless
@@ -268,19 +257,11 @@ import simpmusic.composeapp.generated.resources.add_to_queue_disabled_radio
 import simpmusic.composeapp.generated.resources.album
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.baseline_favorite_24
-import simpmusic.composeapp.generated.resources.better_lyrics
-import simpmusic.composeapp.generated.resources.kugou
-import simpmusic.composeapp.generated.resources.lrc_red
-import simpmusic.composeapp.generated.resources.megalobiz
-import simpmusic.composeapp.generated.resources.netease
-import simpmusic.composeapp.generated.resources.simpmusic_lyrics
-import simpmusic.composeapp.generated.resources.youtube_music_lyrics
 import simpmusic.composeapp.generated.resources.bitrate
 import simpmusic.composeapp.generated.resources.block_song_or_artist
 import simpmusic.composeapp.generated.resources.bpm
 import simpmusic.composeapp.generated.resources.can_not_be_empty
 import simpmusic.composeapp.generated.resources.cancel
-import simpmusic.composeapp.generated.resources.donate_close
 import simpmusic.composeapp.generated.resources.cancel_download
 import simpmusic.composeapp.generated.resources.crop_cover
 import simpmusic.composeapp.generated.resources.codec
@@ -305,7 +286,6 @@ import simpmusic.composeapp.generated.resources.edit_title
 import simpmusic.composeapp.generated.resources.endless_queue
 import simpmusic.composeapp.generated.resources.error_occurred
 import simpmusic.composeapp.generated.resources.extract_source
-import simpmusic.composeapp.generated.resources.find_other_lyrics
 import simpmusic.composeapp.generated.resources.itag
 import simpmusic.composeapp.generated.resources.key
 import simpmusic.composeapp.generated.resources.like
@@ -313,41 +293,7 @@ import simpmusic.composeapp.generated.resources.like_and_dislike
 import simpmusic.composeapp.generated.resources.liked
 import simpmusic.composeapp.generated.resources.liked_songs_count
 import simpmusic.composeapp.generated.resources.list_all_cookies_of_this_page
-import simpmusic.composeapp.generated.resources.lrclib
 import simpmusic.composeapp.generated.resources.lyrics
-import simpmusic.composeapp.generated.resources.lyrics_provider_custom
-import simpmusic.composeapp.generated.resources.lyrics_provider_community
-import simpmusic.composeapp.generated.resources.lyrics_provider_for_this_song
-import simpmusic.composeapp.generated.resources.lyrics_provider_none
-import simpmusic.composeapp.generated.resources.rich_synced
-import simpmusic.composeapp.generated.resources.line_synced
-import simpmusic.composeapp.generated.resources.unsynced
-import simpmusic.composeapp.generated.resources.spotify
-import simpmusic.composeapp.generated.resources.lyrics_source_automatic
-import simpmusic.composeapp.generated.resources.youtube_transcript
-import simpmusic.composeapp.generated.resources.youtube_transcript_loading
-import simpmusic.composeapp.generated.resources.youtube_transcript_none
-import simpmusic.composeapp.generated.resources.youtube_transcript_sung_language
-import simpmusic.composeapp.generated.resources.lyrics_source_in_use
-import simpmusic.composeapp.generated.resources.lyrics_source_looking
-import simpmusic.composeapp.generated.resources.lyrics_source_none
-import simpmusic.composeapp.generated.resources.lyrics_source_now
-import simpmusic.composeapp.generated.resources.lyrics_source_saved
-import com.maxrave.simpmusic.playbacksync.SongLyricsSync
-import simpmusic.composeapp.generated.resources.rate_lyrics
-import simpmusic.composeapp.generated.resources.tap_along
-import simpmusic.composeapp.generated.resources.tap_along_description
-import simpmusic.composeapp.generated.resources.tap_along_remove
-import simpmusic.composeapp.generated.resources.send
-import simpmusic.composeapp.generated.resources.lyrics_fix_share
-import simpmusic.composeapp.generated.resources.lyrics_fix_share_description
-import simpmusic.composeapp.generated.resources.lyrics_fix_share_description_admin
-import simpmusic.composeapp.generated.resources.lyrics_fix_share_title
-import simpmusic.composeapp.generated.resources.lyrics_fix_share_message
-import simpmusic.composeapp.generated.resources.lyrics_fix_sent
-import simpmusic.composeapp.generated.resources.lyrics_fix_published
-import simpmusic.composeapp.generated.resources.lyrics_fix_too_many
-import simpmusic.composeapp.generated.resources.lyrics_fix_failed
 import simpmusic.composeapp.generated.resources.merging_audio_and_video
 import simpmusic.composeapp.generated.resources.mime_type
 import simpmusic.composeapp.generated.resources.move_down
@@ -415,7 +361,6 @@ import simpmusic.composeapp.generated.resources.your_youtube_cookie
 import simpmusic.composeapp.generated.resources.your_youtube_playlists
 import simpmusic.composeapp.generated.resources.youtube_url
 import kotlin.math.sqrt
-import androidx.compose.material3.RadioButton
 
 // The options of SleepTimerBottomSheet that are not a number of minutes, beside the minute presets.
 private const val END_OF_SONG_PRESET = Int.MAX_VALUE
@@ -1530,17 +1475,16 @@ fun NowPlayingBottomSheet(
     song: SongEntity?,
     viewModel: NowPlayingBottomSheetViewModel = koinViewModel(),
     setSleepTimerEnable: Boolean = false,
-    /** Adds the Lyrics row: the source of this song's lyrics, and what to do about wrong ones. */
+    /** Set for the song playing: adds the Lyrics row, which opens [LyricsProviderSheet]. */
     changeMainLyricsProviderEnable: Boolean = false,
-    /** Upstream's name for the same switch, still passed by some call sites. */
     onNavigateToOtherScreen: () -> Unit = {},
     onDelete: (() -> Unit)? = null,
     onLibraryDelete: (() -> Unit)? = null,
     /** Set when opened from the "Cached" list: adds a row that drops the song from the player cache. */
     onRemoveFromCache: (() -> Unit)? = null,
-    /** Set for the song playing: adds Find other lyrics under Lyrics. */
+    /** Opens Find other lyrics, from the Lyrics provider sheet; null leaves it out there. */
     onFindLyrics: (() -> Unit)? = null,
-    /** Set for the song playing: adds Add lyrics, under Find other lyrics. */
+    /** Opens Add lyrics, from the Lyrics provider sheet; null leaves it out there. */
     onAddLyrics: (() -> Unit)? = null,
     /** Set while lyrics are on screen: adds Delete lyrics in the same place, behind a confirm. */
     onDeleteLyrics: (() -> Unit)? = null,
@@ -1571,7 +1515,7 @@ fun NowPlayingBottomSheet(
 
     var addToAPlaylist by remember { mutableStateOf(false) }
     var artist by remember { mutableStateOf(false) }
-    var mainLyricsProvider by remember { mutableStateOf(false) }
+    var showLyricsProvider by remember { mutableStateOf(false) }
     var tapAlongLines by remember { mutableStateOf<List<String>?>(null) }
     var block by remember { mutableStateOf(false) }
     var shareImage by remember { mutableStateOf(false) }
@@ -1721,345 +1665,31 @@ fun NowPlayingBottomSheet(
         )
     }
 
-    if (mainLyricsProvider) {
-        val sharedViewModel = koinInject<SharedViewModel>()
-        val videoId = uiState.songUIState.videoId
-        val songProvider by remember(videoId) { sharedViewModel.songLyricsProvider(videoId) }.collectAsState(null)
-        // "" = the main provider; anything else overrides it for this song only.
-        var selected by remember(songProvider) { mutableStateOf(songProvider.orEmpty()) }
-        val screenData by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
-        val lyricsData = screenData.lyricsData
-        var showVoteDialog by remember { mutableStateOf(false) }
-        var confirmShareFix by remember { mutableStateOf(false) }
-        // Fork: on the owner's devices (admin key), the pick this dialog was closed on is published
-        // by itself. Only a pick made here counts, so opening the dialog to look publishes nothing.
-        var pickedHere by remember(videoId) { mutableStateOf(false) }
-        DisposableEffect(videoId) {
-            onDispose { if (pickedHere) sharedViewModel.autoPublishLyricsFix(videoId) }
-        }
-        val isFixAdmin by produceState(false, dataStoreManager) { value = LyricsFixes.isAdmin(dataStoreManager) }
-
-        if (confirmShareFix) {
-            AlertDialog(
-                onDismissRequest = { confirmShareFix = false },
-                containerColor = rememberSurfaceDarkColors().container,
-                title = { Text(text = stringResource(Res.string.lyrics_fix_share_title), style = typo().titleMedium) },
-                text = { Text(text = stringResource(Res.string.lyrics_fix_share_message), style = typo().bodyMedium) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            confirmShareFix = false
-                            coroutineScope.launch {
-                                val message =
-                                    when (sharedViewModel.shareLyricsFix(videoId)) {
-                                        LyricsFixes.SendResult.SUGGESTED -> Res.string.lyrics_fix_sent
-                                        LyricsFixes.SendResult.PUBLISHED, LyricsFixes.SendResult.REMOVED -> Res.string.lyrics_fix_published
-                                        LyricsFixes.SendResult.TOO_MANY -> Res.string.lyrics_fix_too_many
-                                        LyricsFixes.SendResult.FAILED, null -> Res.string.lyrics_fix_failed
-                                    }
-                                showToast(getString(message), ToastGravity.Bottom)
-                            }
-                        },
-                    ) {
-                        Text(text = stringResource(Res.string.send), style = typo().labelSmall)
+    if (showLyricsProvider) {
+        LyricsProviderSheet(
+            videoId = uiState.songUIState.videoId,
+            onDismiss = { showLyricsProvider = false },
+            onAddLyrics =
+                onAddLyrics?.let { add ->
+                    {
+                        showLyricsProvider = false
+                        hideModalBottomSheet()
+                        add()
                     }
                 },
-                dismissButton = {
-                    TextButton(onClick = { confirmShareFix = false }) {
-                        Text(text = stringResource(Res.string.cancel), style = typo().labelSmall)
+            onFindLyrics =
+                onFindLyrics?.let { find ->
+                    {
+                        showLyricsProvider = false
+                        hideModalBottomSheet()
+                        find()
                     }
                 },
-            )
-        }
-
-        if (showVoteDialog) {
-            val lyricsVoteState by sharedViewModel.lyricsVoteState.collectAsStateWithLifecycle()
-            val translatedVoteState by sharedViewModel.translatedVoteState.collectAsStateWithLifecycle()
-            VoteLyricsDialog(
-                canVoteLyrics =
-                    lyricsData?.lyricsProvider == LyricsProvider.SIMPMUSIC && lyricsData?.lyrics?.simpMusicLyrics != null,
-                canVoteTranslatedLyrics =
-                    lyricsData?.translatedLyrics?.second == LyricsProvider.SIMPMUSIC &&
-                        lyricsData?.translatedLyrics?.first?.simpMusicLyrics != null,
-                lyricsVoteState = lyricsVoteState,
-                translatedLyricsVoteState = translatedVoteState,
-                onVoteLyrics = { sharedViewModel.voteLyrics(it) },
-                onVoteTranslatedLyrics = { sharedViewModel.voteTranslatedLyrics(it) },
-                onDismiss = { showVoteDialog = false },
-            )
-        }
-
-        val providerName: @Composable (String) -> String = { provider ->
-            stringResource(
-                when (provider) {
-                    DataStoreManager.LRCLIB -> Res.string.lrclib
-                    DataStoreManager.YOUTUBE -> Res.string.youtube_transcript
-                    DataStoreManager.BETTER_LYRICS -> Res.string.better_lyrics
-                    DataStoreManager.LRC_RED -> Res.string.lrc_red
-                    DataStoreManager.KUGOU -> Res.string.kugou
-                    DataStoreManager.MEGALOBIZ -> Res.string.megalobiz
-                    DataStoreManager.YOUTUBE_MUSIC -> Res.string.youtube_music_lyrics
-                    LyricsSource.NETEASE.id -> Res.string.netease
-                    else -> Res.string.simpmusic_lyrics
-                },
-            )
-        }
-        val options =
-            listOf(
-                "",
-                DataStoreManager.SIMPMUSIC,
-                DataStoreManager.LRCLIB,
-                DataStoreManager.YOUTUBE,
-                DataStoreManager.BETTER_LYRICS,
-                DataStoreManager.LRC_RED,
-                DataStoreManager.KUGOU,
-                LyricsSource.NETEASE.id,
-                DataStoreManager.MEGALOBIZ,
-                DataStoreManager.YOUTUBE_MUSIC,
-                SongLyricsSync.NO_LYRICS,
-            )
-
-        SheetTheme {
-        AlertDialog(
-            onDismissRequest = { mainLyricsProvider = false },
-            containerColor = rememberSurfaceDarkColors().container,
-            title = {
-                Text(
-                    text = stringResource(Res.string.lyrics_provider_for_this_song),
-                    style = typo().titleMedium,
-                )
-            },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    // What is really on screen: a source that misses hands over to the next one, so the
-                    // picked row says nothing about where the words came from.
-                    Text(
-                        text =
-                            when {
-                                lyricsData != null -> {
-                                    stringResource(
-                                        Res.string.lyrics_source_now,
-                                        shownSourceName(lyricsData.lyricsProvider),
-                                        stringResource(
-                                            when (lyricsData.lyrics.syncType) {
-                                                "RICH_SYNCED" -> Res.string.rich_synced
-                                                "LINE_SYNCED" -> Res.string.line_synced
-                                                else -> Res.string.unsynced
-                                            },
-                                        ),
-                                    )
-                                }
-                                screenData.lyricsNotFound -> stringResource(Res.string.lyrics_source_none)
-                                selected == SongLyricsSync.NO_LYRICS -> stringResource(Res.string.lyrics_provider_none)
-                                else -> stringResource(Res.string.lyrics_source_looking)
-                            },
-                        style = typo().bodySmall,
-                        modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
-                    )
-                    val inUse = lyricsData?.lyricsProvider?.sourceKey()
-                    // A tap applies at once and the dialog stays, so sources can be tried one after another.
-                    val pick = { option: String ->
-                        selected = option
-                        pickedHere = true
-                        sharedViewModel.setSongLyricsProvider(videoId, option)
-                    }
-                    options.forEach { option ->
-                        Row(
-                            modifier =
-                                Modifier
-                                    .padding(horizontal = 4.dp)
-                                    .fillMaxWidth()
-                                    .clickable { pick(option) },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = selected == option, onClick = { pick(option) })
-                            Spacer(modifier = Modifier.size(10.dp))
-                            Text(
-                                text =
-                                    if (option.isEmpty()) {
-                                        stringResource(Res.string.lyrics_source_automatic)
-                                    } else if (option == SongLyricsSync.NO_LYRICS) {
-                                        stringResource(Res.string.lyrics_provider_none)
-                                    } else {
-                                        providerName(option)
-                                    },
-                                style = typo().labelSmall,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (option.isNotEmpty() && option == inUse) {
-                                Spacer(modifier = Modifier.size(8.dp))
-                                Text(
-                                    text = stringResource(Res.string.lyrics_source_in_use),
-                                    style = typo().bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                        // The transcripts this video has, while YouTube is this song's source: YouTube
-                        // lists them in no useful order, so the sung language is the default.
-                        if (option == DataStoreManager.YOUTUBE && selected == DataStoreManager.YOUTUBE) {
-                            val captionTrack by remember(videoId) { sharedViewModel.songCaptionTrack(videoId) }.collectAsState(null)
-                            val tracks by produceState<List<YouTubeCaptionTrack>?>(null, videoId) {
-                                value = sharedViewModel.youTubeCaptionTracks(videoId)
-                            }
-                            val pickTrack = { id: String ->
-                                pickedHere = true
-                                sharedViewModel.setSongCaptionTrack(videoId, id)
-                            }
-                            Column(Modifier.padding(start = 36.dp)) {
-                                when {
-                                    tracks == null ->
-                                        Text(
-                                            text = stringResource(Res.string.youtube_transcript_loading),
-                                            style = typo().bodySmall,
-                                            modifier = Modifier.padding(4.dp),
-                                        )
-                                    tracks.isNullOrEmpty() ->
-                                        Text(
-                                            text = stringResource(Res.string.youtube_transcript_none),
-                                            style = typo().bodySmall,
-                                            modifier = Modifier.padding(4.dp),
-                                        )
-                                    else -> {
-                                        val picked = captionTrack.orEmpty().takeIf { id -> tracks.orEmpty().any { it.id == id } }.orEmpty()
-                                        (listOf("" to stringResource(Res.string.youtube_transcript_sung_language)) +
-                                            tracks.orEmpty().map { it.id to it.name }).forEach { (id, name) ->
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth().clickable { pickTrack(id) },
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                RadioButton(selected = picked == id, onClick = { pickTrack(id) })
-                                                Spacer(modifier = Modifier.size(6.dp))
-                                                Text(text = name, style = typo().bodySmall, modifier = Modifier.weight(1f))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    // Only lyrics that actually came from SimpMusic can be rated: the other
-                    // providers take no votes, and a SimpMusic miss falls through to them.
-                    if (lyricsData.canVote()) {
-                        Spacer(modifier = Modifier.size(8.dp))
-                        TextButton(onClick = { showVoteDialog = true }) {
-                            Icon(
-                                imageVector = SimpIcons.ThumbsUpDown,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.size(8.dp))
-                            Text(
-                                text = stringResource(Res.string.rate_lyrics),
-                                style = typo().labelSmall,
-                                color = LocalContentColor.current,
-                            )
-                        }
-                    }
-                    val sourceLines =
-                        lyricsData
-                            ?.lyrics
-                            ?.lines
-                            ?.map { if (lyricsData.lyrics.syncType == "RICH_SYNCED") it.words.stripRichSyncTimestamps() else it.words }
-                            ?.map { it.trim() }
-                            ?.filter { it.isNotEmpty() }
-                            .orEmpty()
-                    // Shown even with no lyrics at all: lines can be typed in from tap-along.
-                    run {
-                        TextButton(
-                            onClick = {
-                                tapAlongLines = sourceLines
-                                mainLyricsProvider = false
-                            },
-                        ) {
-                            Icon(
-                                imageVector = SimpIcons.TouchApp,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.size(8.dp))
-                            Column {
-                                Text(
-                                    text = stringResource(Res.string.tap_along),
-                                    style = typo().labelSmall,
-                                    color = LocalContentColor.current,
-                                )
-                                Text(
-                                    text = stringResource(Res.string.tap_along_description),
-                                    style = typo().bodySmall,
-                                )
-                            }
-                        }
-                    }
-                    if (onAddLyrics != null) {
-                        TextButton(
-                            onClick = {
-                                mainLyricsProvider = false
-                                hideModalBottomSheet()
-                                onAddLyrics()
-                            },
-                        ) {
-                            Icon(
-                                imageVector = SimpIcons.Edit,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.size(8.dp))
-                            Text(
-                                text = stringResource(Res.string.add_lyrics),
-                                style = typo().labelSmall,
-                                color = LocalContentColor.current,
-                            )
-                        }
-                    }
-                    if (lyricsData?.lyricsProvider == LyricsProvider.CUSTOM) {
-                        TextButton(
-                            onClick = {
-                                sharedViewModel.deleteCustomLyrics(videoId)
-                                mainLyricsProvider = false
-                            },
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.tap_along_remove),
-                                style = typo().labelSmall,
-                                color = LocalContentColor.current,
-                            )
-                        }
-                    }
-                    // Fork: a fix made here (own lyrics, a source pick, or no lyrics) can go to every install.
-                    if (lyricsData?.lyricsProvider == LyricsProvider.CUSTOM || selected.isNotEmpty()) {
-                        TextButton(onClick = { confirmShareFix = true }) {
-                            Icon(
-                                imageVector = SimpIcons.Groups,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.size(8.dp))
-                            Column {
-                                Text(
-                                    text = stringResource(Res.string.lyrics_fix_share),
-                                    style = typo().labelSmall,
-                                    color = LocalContentColor.current,
-                                )
-                                Text(
-                                    text =
-                                        stringResource(
-                                            if (isFixAdmin) Res.string.lyrics_fix_share_description_admin else Res.string.lyrics_fix_share_description,
-                                        ),
-                                    style = typo().bodySmall,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { mainLyricsProvider = false }) {
-                    Text(text = stringResource(Res.string.donate_close), style = typo().labelSmall)
-                }
+            onTapAlong = { lines ->
+                showLyricsProvider = false
+                tapAlongLines = lines
             },
         )
-    }
     }
 
     if (isBottomSheetVisible) {
@@ -2127,34 +1757,13 @@ fun NowPlayingBottomSheet(
                             }
                         }
                     }
-                    Crossfade(targetState = changeMainLyricsProviderEnable) {
-                        if (it) {
-                            ActionButton(
-                                icon = SimpIcons.Lyrics,
-                                text = Res.string.lyrics,
-                            ) {
-                                mainLyricsProvider = true
-                            }
-                        }
-                    }
                     // No lyrics are fetched for a live broadcast, so there is nothing to pick for one.
-                    if (onFindLyrics != null && !uiState.songUIState.isLive) {
+                    if (changeMainLyricsProviderEnable && !uiState.songUIState.isLive) {
                         ActionButton(
-                            icon = SimpIcons.Search,
-                            text = Res.string.find_other_lyrics,
+                            icon = SimpIcons.Lyrics,
+                            text = Res.string.lyrics,
                         ) {
-                            hideModalBottomSheet()
-                            onFindLyrics()
-                        }
-                    }
-                    // Fork: 2.5.0's paste box for timed LRC, saved as this song's own lyrics (see saveUserLyrics).
-                    if (onAddLyrics != null) {
-                        ActionButton(
-                            icon = SimpIcons.Edit,
-                            text = Res.string.add_lyrics,
-                        ) {
-                            hideModalBottomSheet()
-                            onAddLyrics()
+                            showLyricsProvider = true
                         }
                     }
                     if (onRemoveFromCache != null) {
@@ -4295,36 +3904,3 @@ sealed class DevLogInType {
         }
 }
 
-/** The source list's key for a provider; null for those with no row of their own. */
-private fun LyricsProvider.sourceKey(): String? =
-    when (this) {
-        LyricsProvider.SIMPMUSIC -> DataStoreManager.SIMPMUSIC
-        LyricsProvider.LRCLIB -> DataStoreManager.LRCLIB
-        LyricsProvider.YOUTUBE -> DataStoreManager.YOUTUBE
-        LyricsProvider.BETTER_LYRICS -> DataStoreManager.BETTER_LYRICS
-        LyricsProvider.LRC_RED -> DataStoreManager.LRC_RED
-        LyricsProvider.KUGOU -> DataStoreManager.KUGOU
-        LyricsProvider.MEGALOBIZ -> DataStoreManager.MEGALOBIZ
-        LyricsProvider.YOUTUBE_MUSIC -> DataStoreManager.YOUTUBE_MUSIC
-        LyricsProvider.NETEASE -> LyricsSource.NETEASE.id
-        LyricsProvider.SPOTIFY, LyricsProvider.AI, LyricsProvider.OFFLINE, LyricsProvider.CUSTOM, LyricsProvider.COMMUNITY -> null
-    }
-
-@Composable
-private fun shownSourceName(provider: LyricsProvider): String =
-    when (provider) {
-        LyricsProvider.SIMPMUSIC -> stringResource(Res.string.simpmusic_lyrics)
-        LyricsProvider.LRCLIB -> stringResource(Res.string.lrclib)
-        LyricsProvider.YOUTUBE -> stringResource(Res.string.youtube_transcript)
-        LyricsProvider.BETTER_LYRICS -> stringResource(Res.string.better_lyrics)
-        LyricsProvider.LRC_RED -> stringResource(Res.string.lrc_red)
-        LyricsProvider.KUGOU -> stringResource(Res.string.kugou)
-        LyricsProvider.MEGALOBIZ -> stringResource(Res.string.megalobiz)
-        LyricsProvider.YOUTUBE_MUSIC -> stringResource(Res.string.youtube_music_lyrics)
-        LyricsProvider.SPOTIFY -> stringResource(Res.string.spotify)
-        LyricsProvider.NETEASE -> stringResource(Res.string.netease)
-        LyricsProvider.OFFLINE -> stringResource(Res.string.lyrics_source_saved)
-        LyricsProvider.CUSTOM -> stringResource(Res.string.lyrics_provider_custom)
-        LyricsProvider.COMMUNITY -> stringResource(Res.string.lyrics_provider_community)
-        LyricsProvider.AI -> "AI"
-    }

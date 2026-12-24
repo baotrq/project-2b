@@ -140,6 +140,8 @@ A FOSS music client for Android and Desktop with many features from<br>Spotify, 
 - ReturnYouTubeDislike for getting information on votes 
 - Main lyrics data from SimpMusic Lyrics
 - Alternative lyrics data from LRCLIB. More information [LRCLIB](https://lrclib.net/)    
+- Word-by-word lyrics from [LyricsPlus](https://github.com/ibratabian17/LyricsPlus) (YouLyPlus) and [Unison](https://unison.betterlyrics.org), which names the person who timed them
+- How lyrics are picked, the Lyrics provider sheet, Apple Music import, the import banner, the account popup and the scratch card follow [Mochy Music](https://github.com/realidkroo/Mochy-Music) (GPL-3.0)
 - Song recognition by Shazam, with the recognizer ported from [Metrolist](https://github.com/MetrolistGroup/Metrolist)
  
  ## Privacy    

@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.screen.player.content.applemusic
 
+import simpmusic.composeapp.generated.resources.unison
+import simpmusic.composeapp.generated.resources.youlyplus
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -406,6 +408,8 @@ private fun appleMusicLyricsProviderText(lyricsData: NowPlayingScreenData.Lyrics
         LyricsProvider.MEGALOBIZ -> stringResource(Res.string.lyrics_provider_megalobiz)
         LyricsProvider.YOUTUBE_MUSIC -> stringResource(Res.string.lyrics_provider_youtube_music)
         LyricsProvider.NETEASE -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.netease))
+        LyricsProvider.YOULYPLUS -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.youlyplus))
+        LyricsProvider.UNISON -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.unison))
         LyricsProvider.AI -> ""
         LyricsProvider.CUSTOM -> stringResource(Res.string.lyrics_provider_custom)
         LyricsProvider.COMMUNITY -> stringResource(Res.string.lyrics_provider_community)

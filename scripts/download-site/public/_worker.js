@@ -97,7 +97,11 @@ async function serveFile(request, env, key) {
 //   PUT    /lyrics/admin/fix/<videoId>    publish directly (the owner's own devices)
 //   DELETE /lyrics/admin/fix/<videoId>    take a fix down
 
-const LYRICS_SOURCES = ["simpmusic", "lrclib", "youtube", "better_lyrics", "lrc_red", "kugou", "megalobiz", "youtube_music"];
+// The ids in the app's LyricsSource, and its two extras.
+const LYRICS_SOURCES = [
+  "youlyplus", "simpmusic", "lrc_red", "spotify", "lrclib", "better_lyrics", "unison", "kugou", "netease", "youtube",
+  "megalobiz", "youtube_music",
+];
 const LYRICS_KINDS = ["source", "lyrics", "none"];
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const INSTALL_ID = /^[0-9a-f]{16,64}$/;

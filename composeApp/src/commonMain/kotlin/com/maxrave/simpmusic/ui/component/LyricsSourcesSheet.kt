@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.component
 
+import simpmusic.composeapp.generated.resources.unison
+import simpmusic.composeapp.generated.resources.youlyplus
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -241,6 +243,8 @@ fun LyricsSource.label(): String =
             LyricsSource.KUGOU -> Res.string.kugou
             LyricsSource.NETEASE -> Res.string.netease
             LyricsSource.YOUTUBE -> Res.string.youtube_transcript
+            LyricsSource.YOULYPLUS -> Res.string.youlyplus
+            LyricsSource.UNISON -> Res.string.unison
         },
     )
 

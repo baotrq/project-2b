@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.screen.player.content.nhacnheo
 
+import simpmusic.composeapp.generated.resources.unison
+import simpmusic.composeapp.generated.resources.youlyplus
 import com.maxrave.simpmusic.ui.screen.player.content.*
 import com.maxrave.simpmusic.ui.screen.player.content.applemusic.*
 import androidx.compose.animation.AnimatedContent
@@ -272,6 +274,8 @@ private fun appleMusicLyricsProviderText(lyricsData: NowPlayingScreenData.Lyrics
         LyricsProvider.KUGOU -> stringResource(Res.string.lyrics_provider_kugou)
         LyricsProvider.MEGALOBIZ -> stringResource(Res.string.lyrics_provider_megalobiz)
         LyricsProvider.NETEASE -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.netease))
+        LyricsProvider.YOULYPLUS -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.youlyplus))
+        LyricsProvider.UNISON -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.unison))
         LyricsProvider.YOUTUBE_MUSIC -> stringResource(Res.string.lyrics_provider_youtube_music)
         LyricsProvider.AI -> ""
     }

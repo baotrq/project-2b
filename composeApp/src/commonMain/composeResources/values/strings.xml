@@ -801,16 +801,22 @@
     <string name="no_data_analytics">Please play some music to see analytics</string>
     <string name="rate_translated_lyrics">Rate translation</string>
     <string name="rate_lyrics">Rate lyrics</string>
-    <string name="lyrics_provider_for_this_song">Lyrics source for this song</string>
-    <string name="lyrics_provider_main">Main provider (%1$s)</string>
     <string name="lyrics_source_automatic">Automatic</string>
     <string name="youtube_transcript_sung_language">Sung language</string>
     <string name="youtube_transcript_loading">Looking for transcripts…</string>
     <string name="youtube_transcript_none">This video has no transcripts</string>
-    <string name="lyrics_source_now">Showing now: %1$s, %2$s</string>
-    <string name="lyrics_source_looking">Looking for lyrics…</string>
-    <string name="lyrics_source_none">No source has lyrics for this song</string>
     <string name="lyrics_source_in_use">In use</string>
+    <string name="lyrics_provider_sheet">Lyrics provider</string>
+    <string name="lyrics_source_automatic_description">Picks the best timed lyrics in the song's language</string>
+    <string name="lyrics_source_checking">Checking…</string>
+    <string name="lyrics_source_not_found">Not found</string>
+    <string name="lyrics_source_plain">Plain</string>
+    <string name="add_lyrics_box_description">Paste them, or open an .lrc file</string>
+    <string name="search_lyrics_by_another_title">Search by another title</string>
+    <string name="youlyplus" translatable="false">YouLyPlus</string>
+    <string name="unison" translatable="false">Unison</string>
+    <string name="lyrics_from_unison">Lyrics from Unison</string>
+    <string name="lyrics_timed_by">timed by %1$s</string>
     <string name="lyrics_source_saved">Saved copy</string>
     <string name="lyrics_provider_none">No lyrics (wrong lyrics for this song)</string>
     <string name="lyrics_provider_custom">Your own lyrics</string>

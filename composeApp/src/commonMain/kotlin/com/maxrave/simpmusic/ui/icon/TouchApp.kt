@@ -89,7 +89,7 @@ val SimpIcons.TouchApp: ImageVector
             close()
           }
         }
-        .build()
+        .buildSimpIcon()
     return _TouchApp!!
   }
 

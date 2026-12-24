@@ -53,7 +53,7 @@ val SimpIcons.KeyboardArrowUp: ImageVector
             close()
           }
         }
-        .build()
+        .buildSimpIcon()
     return _KeyboardArrowUp!!
   }
 

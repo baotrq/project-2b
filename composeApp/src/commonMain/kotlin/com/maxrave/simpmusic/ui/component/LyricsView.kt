@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.component.lyrics.LyricsCreditLine
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -847,6 +848,19 @@ fun LyricsView(
                     } else {
                         renderLine()
                     }
+                }
+            }
+            // Unison's terms: named, with the person who timed the lyrics, wherever they are shown.
+            lyricsData.lyrics.credit?.let { credit ->
+                item {
+                    LyricsCreditLine(
+                        credit = credit,
+                        modifier =
+                            Modifier
+                                .graphicsLayer { translationY = stagger.lagPx(displayLines.lines.size) }
+                                .padding(horizontal = if (appleStyle) AppleMusicLyricPaddingX else 0.dp)
+                                .alpha(FOOTER_ALPHA),
+                    )
                 }
             }
             footerContent?.let { footer ->

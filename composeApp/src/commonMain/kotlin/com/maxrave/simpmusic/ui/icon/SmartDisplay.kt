@@ -62,7 +62,7 @@ val SimpIcons.SmartDisplay: ImageVector
             close()
           }
         }
-        .build()
+        .buildSimpIcon()
     return _SmartDisplay!!
   }
 

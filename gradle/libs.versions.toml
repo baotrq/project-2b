@@ -1,8 +1,8 @@
 [versions]
 # App version
 # Fork: first three numbers = upstream release merged in; fourth = my rebuild on top of it
-version-name = "2.9.0.1"
-version-code = "82"
+version-name = "2.9.0.2"
+version-code = "83"
 
 android = "9.5.3"
 kotlin = "2.5.0"

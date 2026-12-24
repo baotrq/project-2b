@@ -206,6 +206,7 @@ fun FullscreenLyricsContent(
     }
     // The song Find other lyrics was opened for, as its id, title and artist; see NowPlayingScreen.
     var findLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    var addLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
 
     // Reset auto-hide timer when controls are shown
     LaunchedEffect(key1 = showControlButtons) {
@@ -790,7 +791,20 @@ fun FullscreenLyricsContent(
                     findLyricsFor = arrayListOf(song.videoId, song.title, song.artistName?.firstOrNull().orEmpty())
                 }
             },
+            onAddLyrics = {
+                sharedViewModel.nowPlayingState.value?.songEntity?.let { song ->
+                    addLyricsFor = arrayListOf(song.videoId, song.title, song.artistName?.joinToString(", ").orEmpty())
+                }
+            },
             onDeleteLyrics = screenDataState.lyricsData?.let { shown -> { sharedViewModel.deleteLyrics(shown) } },
+        )
+    }
+    addLyricsFor?.let { (videoId, title, artist) ->
+        AddLyricsSheet(
+            songTitle = title,
+            artist = artist,
+            onSave = { lyrics -> sharedViewModel.saveUserLyrics(videoId, lyrics) },
+            onDismiss = { addLyricsFor = null },
         )
     }
     findLyricsFor?.let { (videoId, title, artist) ->

@@ -2,6 +2,8 @@
 
 package com.maxrave.simpmusic.ui.screen.player.content
 
+import simpmusic.composeapp.generated.resources.unison
+import simpmusic.composeapp.generated.resources.youlyplus
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.ui.screen.player.content.nhacnheo.AppleMusicAnimatedArtworkPage
 import androidx.compose.animation.Animatable
@@ -1494,6 +1496,14 @@ fun NowPlayingContentSpotify(
 
                                                     LyricsProvider.NETEASE -> {
                                                         stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.netease))
+                                                    }
+
+                                                    LyricsProvider.YOULYPLUS -> {
+                                                        stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.youlyplus))
+                                                    }
+
+                                                    LyricsProvider.UNISON -> {
+                                                        stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.unison))
                                                     }
 
                                                     else -> {
