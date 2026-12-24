@@ -9,6 +9,7 @@ import com.maxrave.simpmusic.viewModel.ArtistViewModel
 import com.maxrave.simpmusic.viewModel.BrowseViewModel
 import com.maxrave.simpmusic.viewModel.BrowserLoginViewModel
 import com.maxrave.simpmusic.viewModel.CommentsViewModel
+import com.maxrave.simpmusic.viewModel.RadioBuilderViewModel
 import com.maxrave.simpmusic.viewModel.SoundCloudPlayerViewModel
 import com.maxrave.simpmusic.viewModel.HomeViewModel
 import com.maxrave.simpmusic.viewModel.ImportPlaylistViewModel
@@ -43,6 +44,7 @@ val viewModelModule =
     module {
         single {
             SharedViewModel(
+                get(),
                 get(),
                 get(),
                 get(),
@@ -146,6 +148,7 @@ val viewModelModule =
                 get(),
                 get(),
                 get(),
+                get(),
             )
         }
         viewModel {
@@ -164,6 +167,7 @@ val viewModelModule =
         }
         viewModel {
             LogInViewModel(
+                get(),
                 get(),
             )
         }
@@ -184,6 +188,13 @@ val viewModelModule =
         }
         viewModel {
             RecentlySongsViewModel(
+                get(),
+            )
+        }
+        viewModel {
+            RadioBuilderViewModel(
+                get(),
+                get(),
                 get(),
             )
         }

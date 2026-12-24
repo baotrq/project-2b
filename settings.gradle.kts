@@ -64,6 +64,7 @@ include(
     ":wearBridge",
     ":wearBridge-empty",
     ":kizzy",
+    ":discord",
     ":listenTogether",
     ":loginSync",
 )
@@ -81,6 +82,7 @@ project(":lyricsService").projectDir = File(serviceDir, "lyricsService")
 project(":kotlinYtmusicScraper").projectDir = File(serviceDir, "kotlinYtmusicScraper")
 project(":spotify").projectDir = File(serviceDir, "spotify")
 project(":kizzy").projectDir = File(serviceDir, "kizzy")
+project(":discord").projectDir = File(serviceDir, "discord")
 project(":listenTogether").projectDir = File(serviceDir, "listenTogether")
 project(":loginSync").projectDir = File(serviceDir, "loginSync")
 

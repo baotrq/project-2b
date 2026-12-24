@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import com.maxrave.simpmusic.ui.component.QrCode
 import com.maxrave.simpmusic.ui.component.SettingAlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -139,14 +140,17 @@ actual fun LoginSyncDialog(onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = stringResource(if (state is LoginSyncHostState.Done) Res.string.ok else Res.string.cancel))
+                Text(
+                    text = stringResource(if (state is LoginSyncHostState.Done) Res.string.ok else Res.string.cancel),
+                    color = LocalContentColor.current,
+                )
             }
         },
         dismissButton =
             if (canRestart) {
                 {
                     TextButton(onClick = viewModel::open) {
-                        Text(text = stringResource(Res.string.login_sync_new_code))
+                        Text(text = stringResource(Res.string.login_sync_new_code), color = LocalContentColor.current)
                     }
                 }
             } else {

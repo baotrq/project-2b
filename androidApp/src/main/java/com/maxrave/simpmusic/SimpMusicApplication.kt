@@ -54,6 +54,7 @@ import org.koin.core.context.loadKoinModules
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
 import org.simpmusic.crashlytics.configCrashlytics
+import org.simpmusic.discord.configDiscord
 import org.simpmusic.lastfm.configLastfm
 import java.io.File
 import java.lang.reflect.Field
@@ -76,6 +77,8 @@ class SimpMusicApplication :
         Logger.enableFileLogging(File(filesDir, "logs").path)
         configCrashlytics(this, BuildKonfig.sentryDsn)
         configLastfm(BuildKonfig.lastfmApiKey, BuildKonfig.lastfmSecret)
+        // Before Koin: DiscordRepository is created at start and reads which login this build uses.
+        configDiscord(BuildKonfig.discordClientId)
         startKoin {
             // DEBUG logs every definition Koin creates, which is a lot of work at startup.
             androidLogger(level = if (BuildConfig.DEBUG) Level.DEBUG else Level.ERROR)

@@ -20,6 +20,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.rememberWindowState
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
@@ -81,6 +82,7 @@ import org.koin.core.context.loadKoinModules
 import org.koin.core.context.startKoin
 import org.koin.java.KoinJavaComponent.inject
 import org.koin.mp.KoinPlatform.getKoin
+import org.simpmusic.discord.configDiscord
 import org.simpmusic.lastfm.configLastfm
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.app_name
@@ -209,6 +211,9 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
     if (!isMacOS) {
         deepLinkArg?.let { DesktopDeepLinkHandler.onNewUri(it) }
     }
+
+    // Before Koin: DiscordRepository is created at start and reads which login this build uses.
+    configDiscord(BuildKonfig.discordClientId)
 
     // Initialize Koin ONCE before application starts
     startKoin {
@@ -546,8 +551,10 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                         desktopNotificationManager::dismissPermissionDialog,
                     onOpenDesktopNotificationSettings =
                         desktopNotificationManager::openNotificationSettings,
+                    // macOS only; full screen hides the title bar, so the panels get their gap back.
+                    desktopPanelTop = if (isMacOS && !DesktopFullscreen.isFullscreen) 0.dp else 8.dp,
                 )
-                LibrarySyncLoginPrompt()
+                LibrarySyncLoginPrompt(sharedViewModel)
                 ToastHost()
             }
         }

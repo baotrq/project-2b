@@ -150,6 +150,10 @@ class LibraryViewModel(
                 LibraryCollectionPreview(newest.size, newest.mapNotNull { it.thumbnail?.takeIf(String::isNotBlank) }.take(3))
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** The Replay Mix card's count and top artwork, read each time the screen is shown: it changes daily. */
+    private val _replayMixPreview: MutableStateFlow<LibraryCollectionPreview?> = MutableStateFlow(null)
+    val replayMixPreview: StateFlow<LibraryCollectionPreview?> get() = _replayMixPreview.asStateFlow()
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val youtubeLoggedIn = dataStoreManager.loggedIn.mapLatest { it == DataStoreManager.TRUE }
 
@@ -187,6 +191,12 @@ class LibraryViewModel(
         }
     }
 
+    fun refreshReplayMixPreview() {
+        viewModelScope.launch {
+            val songs = loadReplayMixSongs(analyticsRepository, songRepository)
+            _replayMixPreview.value = LibraryCollectionPreview(songs.size, songs.mapNotNull { it.thumbnails }.take(3))
+        }
+    }
     fun setCurrentScreen(chipType: LibraryChipType) {
         screenChosen = true
         _currentScreen.value = chipType

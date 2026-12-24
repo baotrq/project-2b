@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +64,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -117,6 +120,7 @@ import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.PodcastDestination
 import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalForceDarkText
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.HomeViewModel
@@ -318,6 +322,7 @@ fun SectionHeaderButton(
  * starts its radio, anything else opens its page. Shared by Home's rows and the "More" page, so an
  * item behaves the same in both.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeContentCard(
     temp: Content,
@@ -339,13 +344,39 @@ fun HomeContentCard(
                 )
             }, data = temp, fillMaxWidth = fillMaxWidth)
         } else {
-            HomeItemContentPlaylist(onClick = {
-                navController.navigate(
-                    PlaylistDestination(
-                        playlistId = playlistId,
-                    ),
+            // A long press offers Like and Share for the playlist or radio without opening it.
+            var showMenu by remember { mutableStateOf(false) }
+            HomeItemContentPlaylist(
+                onClick = {
+                    navController.navigate(
+                        PlaylistDestination(
+                            playlistId = playlistId,
+                        ),
+                    )
+                },
+                onLongClick = { showMenu = true },
+                data = temp,
+                fillMaxWidth = fillMaxWidth,
+                onPlay = temp.hoverPlay(viewModel),
+            )
+            if (showMenu) {
+                PlaylistBottomSheet(
+                    onDismiss = { showMenu = false },
+                    playlistId = playlistId,
+                    playlistName = temp.title,
+                    // The id the card opens, which is also the id the playlist page saves under.
+                    saveAs =
+                        PlaylistEntity(
+                            id = playlistId,
+                            title = temp.title,
+                            // The card's own subtitle is every run YouTube sent joined ("Thế Anh Trần •
+                            // 9.8K views"); the author is its first part. `artists` cannot be used here:
+                            // on playlist cards it holds the view count.
+                            author = temp.description?.substringBefore(" • ")?.trim()?.takeIf { it.isNotEmpty() },
+                            thumbnails = temp.thumbnails.lastOrNull()?.url ?: "",
+                        ),
                 )
-            }, data = temp, fillMaxWidth = fillMaxWidth, onPlay = temp.hoverPlay(viewModel))
+            }
         }
     } else if ((browseId != null && temp.videoId == null) || (browseId != null && temp.videoId == "")) {
         if (browseId.startsWith("UC")) {
@@ -405,6 +436,32 @@ private fun Content.hoverPlay(viewModel: BaseViewModel): (() -> Unit)? {
             ?: playlistId?.takeUnless { it.startsWith("UC") }?.let { YouTubeWatchEndpoint(playlistId = it.removePrefix("VL")) }
             ?: return null
     return { viewModel.playFromEndpoint(endpoint, title) }
+}
+
+// Android packs the Home-family cards tighter than Desktop: 8dp sides, so two artworks sit 16dp apart
+// instead of 20. Desktop keeps the values it was tuned with.
+private val compactCards = getPlatform() == Platform.Android
+private val cardSidePadding = if (compactCards) 8.dp else 10.dp
+
+/**
+ * The tallest text block under a Home card's artwork — HomeItemSong's: 8dp, two title lines, and the
+ * subtitle row (its line plus 6dp, or the 20dp explicit badge) — measured in this device's own text.
+ * Android floors a card at artwork + this, so the tallest card in a row ends right under its subtitle.
+ * Desktop keeps its fixed 70dp, measured where Skia counts Poppins' line gap; on Android that left ~10dp spare.
+ */
+@Composable
+private fun cardTextBlockFloor(): Dp {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val title = typo().titleSmall
+    val subtitle = typo().bodySmall
+    return remember(measurer, density, title, subtitle) {
+        with(density) {
+            val titleLines = measurer.measure("A\nA", title).size.height.toDp()
+            val subtitleRow = maxOf(measurer.measure("A", subtitle).size.height.toDp() + 6.dp, 20.dp)
+            8.dp + titleLines + subtitleRow
+        }
+    }
 }
 
 /**
@@ -542,6 +599,7 @@ fun NavController.navigateToMoreEndpoint(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeItemContentPlaylist(
     onClick: () -> Unit,
@@ -552,6 +610,7 @@ fun HomeItemContentPlaylist(
     fillMaxWidth: Boolean = false,
     // Home's hover play button; null leaves the card exactly as it was.
     onPlay: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val titleColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
     val textWidth = if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier.width(thumbSize)
@@ -562,20 +621,21 @@ fun HomeItemContentPlaylist(
             .wrapContentSize()
             .focusable(true)
             .clip(RoundedCornerShape(8.dp))
-            .clickable {
-                onClick()
-            },
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
     ) {
         Column(
             modifier =
                 Modifier
-                    .padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 6.dp)
+                    .padding(start = cardSidePadding, top = 10.dp, end = cardSidePadding, bottom = 6.dp)
                     // One floor for every home card, so a row mixing them stays one height. 70
                     // covers the tallest text block among them, HomeItemSong's: 69.5dp when the
                     // text engine counts Poppins' line gap (Skia on Desktop does), 65.8dp when not.
                     // A cell-filling card has no such row to match and its artwork is narrower than
                     // thumbSize, so the floor would only add empty space under every tile.
-                    .then(if (fillMaxWidth) Modifier else Modifier.heightIn(min = thumbSize + 70.dp)),
+                    .then(if (fillMaxWidth) Modifier else Modifier.heightIn(min = thumbSize + if (compactCards) cardTextBlockFloor() else 70.dp)),
         ) {
             val thumb =
                 when (data) {
@@ -682,7 +742,7 @@ fun HomeItemContentPlaylist(
                         (if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier.size(thumbSize))
                             .aspectRatio(1f)
                             .clip(
-                                RoundedCornerShape(10.dp),
+                                ArtworkShape,
                             ).hoverZoom(hovered),
                 )
                 if (onPlay != null) HoverPlayButton(visible = hovered, onClick = onPlay)
@@ -833,7 +893,8 @@ fun QuickPicksItem(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(10.dp),
+                    // 44dp artwork plus this padding is the grid's cell: 64dp, or 56dp on Android.
+                    .padding(horizontal = 10.dp, vertical = if (compactCards) 6.dp else 10.dp),
         ) {
             AsyncImage(
                 model =
@@ -852,7 +913,7 @@ fun QuickPicksItem(
                         .align(Alignment.CenterVertically)
                         .size(44.dp)
                         .clip(
-                            RoundedCornerShape(10),
+                            ArtworkShape,
                         ),
             )
             Column(
@@ -863,7 +924,7 @@ fun QuickPicksItem(
                 verticalArrangement = Arrangement.SpaceEvenly,
             ) {
                 // One line + marquee, NOT maxLines = 2: the parent LazyHorizontalGrid uses
-                // GridCells.Fixed(4) over a fixed 256.dp, so every cell is exactly 64.dp and a
+                // GridCells.Fixed(4) over a fixed 256.dp (224.dp on Android), so every cell is exactly 64.dp (56.dp) and a
                 // second title line pushes the artist row out of the cell, where the grid clips it.
                 Text(
                     text = data.title,
@@ -956,8 +1017,8 @@ fun HomeItemSong(
         Column(
             modifier =
                 Modifier
-                    .padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 6.dp)
-                    .heightIn(min = 230.dp),
+                    .padding(start = cardSidePadding, top = 10.dp, end = cardSidePadding, bottom = 6.dp)
+                    .heightIn(min = if (compactCards) 160.dp + cardTextBlockFloor() else 230.dp),
         ) {
             val thumb =
                 data.thumbnails.lastOrNull()?.url?.let {
@@ -985,7 +1046,7 @@ fun HomeItemSong(
                         Modifier
                             .then(if (fillMaxWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(160.dp))
                             .clip(
-                                RoundedCornerShape(10.dp),
+                                ArtworkShape,
                             ).hoverZoom(hovered),
                 )
                 if (onPlay != null) HoverPlayButton(visible = hovered, onClick = onPlay)
@@ -1067,8 +1128,8 @@ fun HomeItemVideo(
         Column(
             modifier =
                 Modifier
-                    .padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 6.dp)
-                    .heightIn(min = 230.dp),
+                    .padding(start = cardSidePadding, top = 10.dp, end = cardSidePadding, bottom = 6.dp)
+                    .heightIn(min = if (compactCards) 160.dp + cardTextBlockFloor() else 230.dp),
         ) {
             val thumb = data.thumbnails.lastOrNull()?.url
             Box(Modifier.align(Alignment.CenterHorizontally)) {
@@ -1090,7 +1151,7 @@ fun HomeItemVideo(
                             .then(if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier.height(160.dp))
                             .aspectRatio(16f / 9f)
                             .clip(
-                                RoundedCornerShape(10.dp),
+                                ArtworkShape,
                             ).hoverZoom(hovered),
                 )
                 if (onPlay != null) HoverPlayButton(visible = hovered, onClick = onPlay)
@@ -1185,8 +1246,8 @@ fun HomeItemArtist(
         Column(
             modifier =
                 Modifier
-                    .padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 6.dp)
-                    .heightIn(min = 230.dp),
+                    .padding(start = cardSidePadding, top = 10.dp, end = cardSidePadding, bottom = 6.dp)
+                    .heightIn(min = if (compactCards) 160.dp + cardTextBlockFloor() else 230.dp),
         ) {
             val thumb = data.thumbnails.lastOrNull()?.url
             AsyncImage(
@@ -1326,7 +1387,7 @@ fun ItemVideoChart(
                         .width(280.dp)
                         .height(160.dp)
                         .clip(
-                            RoundedCornerShape(10),
+                            ArtworkShape,
                         ),
             )
             Row {
@@ -1546,7 +1607,7 @@ fun ItemTrackChart(
                         .align(Alignment.CenterVertically)
                         .size(50.dp)
                         .clip(
-                            RoundedCornerShape(10),
+                            ArtworkShape,
                         ),
             )
             Column(

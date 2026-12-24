@@ -56,7 +56,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -132,12 +131,14 @@ import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.extension.LeftToRight
 import com.maxrave.simpmusic.extension.elapsedLabel
 import com.maxrave.simpmusic.extension.formatDuration
+import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.HeartCheckBox
 import com.maxrave.simpmusic.ui.component.PlayPauseButton
 import com.maxrave.simpmusic.ui.component.PlayerControlLayout
 import com.maxrave.simpmusic.ui.component.QueueBottomSheet
+import com.maxrave.simpmusic.ui.component.ValueSlider
 import com.maxrave.simpmusic.ui.component.liquidGlass
 import com.maxrave.simpmusic.ui.component.rememberGlassLuminance
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
@@ -150,6 +151,7 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.VolumeOff
 import com.maxrave.simpmusic.ui.icon.VolumeUp
 import com.maxrave.simpmusic.ui.screen.player.content.toAudioQualityLabel
+import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.SharedViewModel
@@ -542,7 +544,7 @@ fun MiniPlayer(
                                                         MiniPlayerAnchor.artCornerFraction = if (isFlat) 0.5f else 0.1f
                                                     }
                                                 }.graphicsLayer { alpha = if (isCurrent) MiniPlayerAnchor.barCoverAlpha() else 1f }
-                                                .clip(if (isFlat) CircleShape else RoundedCornerShape(4.dp)),
+                                                .clip(if (isFlat) CircleShape else ArtworkShape),
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
@@ -845,7 +847,7 @@ fun MiniPlayer(
                             modifier =
                                 Modifier
                                     .size(32.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(ArtworkShape)
                                     .hoverable(artworkInteraction),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1205,7 +1207,7 @@ fun MiniPlayer(
                                                 // A vertical Slider is a horizontal one rotated a quarter
                                                 // turn: graphicsLayer rotates the drawing AND the pointer
                                                 // input, so drag direction follows the visual.
-                                                Slider(
+                                                ValueSlider(
                                                     value = volumeValue,
                                                     onValueChangeFinished = {
                                                         isVolumeSliding = false
@@ -1349,7 +1351,7 @@ private fun CapsuleProgress(
                             strokeCap = StrokeCap.Round,
                         )
                     } else {
-                        Slider(
+                        ValueSlider(
                             // Fraction, not 0..100 — see the note in NowPlayingScreen: material3 alpha25
                             // drops valueRange on its binary-compatibility overload.
                             value = sliderValue / 100f,

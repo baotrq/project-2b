@@ -151,6 +151,7 @@ fun MiniPlayerWindow(
                 onClose = onCloseRequest,
                 onOpenApp = onOpenApp,
                 windowState = windowState,
+                window = window,
             )
         }
     }

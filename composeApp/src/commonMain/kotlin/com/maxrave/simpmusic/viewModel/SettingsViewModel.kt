@@ -22,6 +22,7 @@ import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.repository.AccountRepository
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.CacheRepository
+import com.maxrave.domain.repository.DiscordRepository
 import com.maxrave.domain.repository.LibrarySyncRepository
 import com.maxrave.domain.data.model.librarysync.LibrarySyncState
 import com.maxrave.domain.repository.CommonRepository
@@ -53,6 +54,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.koin.core.component.inject
 import org.simpmusic.lastfm.isLastfmAvailable
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.getString as formatString
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.backup_create_failed
@@ -81,6 +83,10 @@ import kotlin.time.Clock
 /** DataStore key of the "Scroll long text" setting, read by [com.maxrave.simpmusic.extension.rememberTitleMarqueeSetting] too. */
 const val TITLE_MARQUEE_KEY = "title_marquee"
 
+/** DataStore keys of the two lyrics background settings, read by the lyrics pages' LyricsFlowBackground too. */
+const val ANIMATED_LYRICS_BACKGROUND_KEY = "animated_lyrics_background"
+const val LYRICS_BACKGROUND_PULSE_KEY = "lyrics_background_pulse"
+
 class SettingsViewModel(
     private val dataStoreManager: DataStoreManager,
     private val commonRepository: CommonRepository,
@@ -89,6 +95,7 @@ class SettingsViewModel(
     private val cacheRepository: CacheRepository,
     private val artistRepository: ArtistRepository,
     private val lyricsRomanizerRepository: LyricsRomanizerRepository,
+    private val discordRepository: DiscordRepository,
     private val librarySyncRepository: LibrarySyncRepository,
 ) : BaseViewModel() {
     private val databasePath: String? = commonRepository.getDatabasePath()
@@ -221,6 +228,15 @@ class SettingsViewModel(
     private var _enableLiquidGlass: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val enableLiquidGlass: StateFlow<Boolean> = _enableLiquidGlass
 
+    private val _titleMarquee = MutableStateFlow(true)
+    val titleMarquee: StateFlow<Boolean> = _titleMarquee
+
+    private val _animatedLyricsBackground = MutableStateFlow(false)
+    val animatedLyricsBackground: StateFlow<Boolean> = _animatedLyricsBackground
+
+    private val _lyricsBackgroundPulse = MutableStateFlow(false)
+    val lyricsBackgroundPulse: StateFlow<Boolean> = _lyricsBackgroundPulse
+
     private val _explicitContentEnabled = MutableStateFlow(false)
     val explicitContentEnabled: StateFlow<Boolean> = _explicitContentEnabled
 
@@ -350,6 +366,12 @@ class SettingsViewModel(
         getEnableLiquidGlass()
         viewModelScope.launch {
             dataStoreManager.getString(TITLE_MARQUEE_KEY).collect { _titleMarquee.value = it != DataStoreManager.FALSE }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(ANIMATED_LYRICS_BACKGROUND_KEY).collect { _animatedLyricsBackground.value = it == DataStoreManager.TRUE }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(LYRICS_BACKGROUND_PULSE_KEY).collect { _lyricsBackgroundPulse.value = it == DataStoreManager.TRUE }
         }
         getExplicitContentEnabled()
         getDiscordLoggedIn()
@@ -584,8 +606,8 @@ class SettingsViewModel(
 
     private fun getDiscordLoggedIn() {
         viewModelScope.launch {
-            dataStoreManager.discordToken.collect { loggedIn ->
-                _discordLoggedIn.value = loggedIn.isNotEmpty()
+            discordRepository.loggedIn.collect { loggedIn ->
+                _discordLoggedIn.value = loggedIn
             }
         }
     }
@@ -629,7 +651,7 @@ class SettingsViewModel(
 
     fun logOutDiscord() {
         viewModelScope.launch {
-            dataStoreManager.setDiscordToken("")
+            discordRepository.logout()
             // Turn Rich Presence off on logout: without a token it can't run, and leaving the flag on
             // would both strand the user (the toggle greys out when logged out) and let the player keep
             // a dead RPC alive (issue #2157). The existing richPresenceEnabled collector refreshes the UI.
@@ -682,6 +704,18 @@ class SettingsViewModel(
     fun setTitleMarquee(enabled: Boolean) {
         viewModelScope.launch {
             dataStoreManager.putString(TITLE_MARQUEE_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
+        }
+    }
+
+    fun setAnimatedLyricsBackground(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.putString(ANIMATED_LYRICS_BACKGROUND_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
+        }
+    }
+
+    fun setLyricsBackgroundPulse(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.putString(LYRICS_BACKGROUND_PULSE_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
         }
     }
 
@@ -2226,6 +2260,8 @@ data class SettingAlertState(
     data class SelectData(
         // Selected / Data
         val listSelect: List<Pair<Boolean, String>>,
+        // An image drawn before each option's label, in the same order (the App icon picker).
+        val icons: List<DrawableResource>? = null,
     ) {
         fun getSelected(): String = listSelect.firstOrNull { it.first }?.second ?: ""
 

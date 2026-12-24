@@ -217,7 +217,15 @@ class PlaylistViewModel(
                                 _tracks.value = data.first.tracks
                                 _continuation.value = data.second
                                 if (data.second.isNullOrEmpty()) _tracksListState.value = ListState.PAGINATION_EXHAUST
-                                playlistRepository.insertRadioPlaylist(data.first.toPlaylistEntity())
+                                // insertRadioPlaylist replaces the whole row, so a saved radio keeps its
+                                // heart only if the fresh row carries it over. The row it leaves is what the
+                                // heart reads and what Favorite Playlists lists: title, artwork and id.
+                                val fresh = data.first.toPlaylistEntity()
+                                val saved = playlistRepository.getPlaylist(fresh.id).firstOrNull()
+                                playlistRepository.insertRadioPlaylist(
+                                    saved?.let { fresh.copy(liked = it.liked, favoriteAt = it.favoriteAt) } ?: fresh,
+                                )
+                                _playlistEntity.value = playlistRepository.getPlaylist(fresh.id).firstOrNull()
                             }
 
                             else -> {
@@ -428,9 +436,15 @@ class PlaylistViewModel(
                     liked = tempLiked == 1,
                 )
             }
-            getFullTracks { }
+            // A radio is saved by its id and rebuilt on every open; reading it to the end to store its
+            // tracks would page through a queue that may never end.
+            if (uiState.value.data?.isRadio != true) getFullTracks { }
         }
     }
+
+    /** A radio goes by its own name, as YouTube's mixes do; a playlist is `Playlist "<title>"`. */
+    private fun queueName(data: PlaylistState): String =
+        if (data.isRadio) data.title else "${getString(Res.string.playlist)} \"${data.title}\""
 
     /** Plays the songs already loaded in a random order, for when YouTube cannot be asked; false when there are none. */
     private fun playLoadedTracksShuffled(data: PlaylistState): Boolean {
@@ -463,11 +477,7 @@ class PlaylistViewModel(
                         listTracks = loadedList.toCollection(arrayListOf<Track>()),
                         firstPlayedTrack = clickedSong,
                         playlistId = data.id,
-                        playlistName = "${
-                            getString(
-                                Res.string.playlist,
-                            )
-                        } \"${data.title}\"",
+                        playlistName = queueName(data),
                         playlistType = PlaylistType.PLAYLIST,
                         continuation = continuation.value,
                     ),
@@ -493,11 +503,7 @@ class PlaylistViewModel(
                         listTracks = loadedList.toCollection(arrayListOf<Track>()),
                         firstPlayedTrack = clickedSong,
                         playlistId = data.id,
-                        playlistName = "${
-                            getString(
-                                Res.string.playlist,
-                            )
-                        } \"${data.title}\"",
+                        playlistName = queueName(data),
                         playlistType = PlaylistType.PLAYLIST,
                         continuation = continuation.value,
                     ),

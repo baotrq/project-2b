@@ -337,3 +337,4 @@ private val SettingRowIconGap = 14.dp
 // Where a row's text starts; the hairline above it starts here too.
 private val SettingRowTextInset = SettingRowPaddingHorizontal + SettingRowIconSize + SettingRowIconGap
 private val SettingDividerThickness = 0.5.dp
+private val SettingGroupTopPadding = 24.dp
