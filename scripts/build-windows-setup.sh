@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds SimpMusic for Windows as one setup.exe, on a Windows PC (Git Bash), with Inno Setup 6.
 #
-#   scripts/build-windows-setup.sh             build/windows/SimpMusic-<version>-setup.exe
+#   scripts/build-windows-setup.sh             build/windows/NhacNheo-<version>-setup.exe
 #   scripts/build-windows-setup.sh --publish   also puts it on the download site as "windows-setup"
 #
 # Needs mpv-natives/windows-x64 staged (:composeApp:mpvSetupAll -PmpvSlices=windows-x64) and, to
@@ -26,7 +26,7 @@ fi
 ./gradlew :desktopApp:createReleaseDistributable
 # Git Bash would rewrite the /D switch into a path.
 MSYS_NO_PATHCONV=1 "$iscc" "/DAppVersion=$version" 'desktopApp\installer\simpmusic.iss'
-setup="build/windows/SimpMusic-$version-setup.exe"
+setup="build/windows/NhacNheo-$version-setup.exe"
 echo "Built $setup"
 
 if [[ "${1:-}" == "--publish" ]]; then

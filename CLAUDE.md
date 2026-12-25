@@ -1662,6 +1662,8 @@ if (getPlatform() == Platform.Android) {
   - **A music video fills the page down to the title**, its middle kept and its sides cut, and dissolves into the mesh; tapping it shows a button to the small whole video and back, remembered in DataStore `nhacnheo_video_tall` (`SharedViewModel.playerVideoTall`). `MediaPlayerViewWithSubtitle(cropToFill = true)` does the cropping, **Android only**: the iOS and Desktop actuals ignore it, so the page asks for it only on an Android phone layout. The video is on a SurfaceView, which no Compose mask reaches, so the page's mesh is drawn over its lower end, as over the animated artwork. Subtitles are left out while tall: the sung line is right under the video.
   - The song menu's height limit (70% of the window, `menuSheetMaxHeight`) now applies on Android too, not only iOS.
 
+- **Fork: the app is Nhạc Nhẽo on Windows too (2026-12-25)**: Android's release label already was. `app_name` in composeResources (window title, tray, footer, every platform), the crash dialog, mini player and installer now say it. Unchanged on purpose: `SimpMusic.exe`, the install folder, the installer's `AppId`, `~/.simpmusic`, package ids and the share-image signatures, so installs update in place; the setup file is `NhacNheo-<version>-setup.exe` (the site takes ASCII names only). `simpmusic.iss` must keep its UTF-8 byte order mark.
+
 ## 🔄 CLAUDE.md Auto-Update Rule (MANDATORY)
 
 After completing any of the following types of changes, the AI agent **MUST** update this CLAUDE.md file:

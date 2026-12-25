@@ -297,7 +297,6 @@ import simpmusic.composeapp.generated.resources.animated_artwork_info
 import simpmusic.composeapp.generated.resources.anonymous
 import simpmusic.composeapp.generated.resources.app_log
 import simpmusic.composeapp.generated.resources.app_log_description
-import simpmusic.composeapp.generated.resources.app_name
 import simpmusic.composeapp.generated.resources.audio
 import simpmusic.composeapp.generated.resources.audio_delay
 import simpmusic.composeapp.generated.resources.audio_delay_description
@@ -723,11 +722,9 @@ fun SettingScreen(
         LocalDateTime.Format {
             byUnicodePattern("yyyyMMddHHmmss")
         }
-    val appName = stringResource(Res.string.app_name)
-
     val backupLauncher =
         fileSaverResult(
-            "${appName}_${
+            "NhacNheo_${
                 now().format(
                     formatter,
                 )

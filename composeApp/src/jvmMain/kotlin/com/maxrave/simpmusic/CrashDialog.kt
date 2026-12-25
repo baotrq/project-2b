@@ -106,13 +106,13 @@ object CrashDialog {
         val stackTrace = StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }.toString()
         val friendlyMessage = friendlyMessageFor(throwable)
         val versionInfo = try {
-            "SimpMusic Desktop v${VersionManager.getVersionName()}"
+            "Nhạc Nhẽo v${VersionManager.getVersionName()}"
         } catch (_: Exception) {
-            "SimpMusic Desktop"
+            "Nhạc Nhẽo"
         }
 
         val dialog = JDialog().apply {
-            title = "SimpMusic - Unexpected Error"
+            title = "Nhạc Nhẽo - Unexpected Error"
             isModal = true
             defaultCloseOperation = JDialog.DISPOSE_ON_CLOSE
             preferredSize = Dimension(700, 500)
@@ -125,7 +125,7 @@ object CrashDialog {
 
         // Header
         val headerPanel = JPanel(BorderLayout(8, 4)).apply {
-            val titleLabel = JLabel("SimpMusic has crashed").apply {
+            val titleLabel = JLabel("Nhạc Nhẽo has crashed").apply {
                 font = font.deriveFont(Font.BOLD, 16f)
             }
             val subtitleLabel = JLabel(

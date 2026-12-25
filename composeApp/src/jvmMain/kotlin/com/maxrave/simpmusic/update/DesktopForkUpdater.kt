@@ -145,7 +145,7 @@ object DesktopForkUpdater {
         // The release title is written for Android; it describes this file only when both are the same version.
         val title =
             manifest["android"]?.jsonObject?.takeIf { it.text("version") == version }?.text("title")
-                ?: "SimpMusic $version"
+                ?: "Nhạc Nhẽo $version"
         return Release(
             version = version,
             title = title,
@@ -178,7 +178,7 @@ object DesktopForkUpdater {
             if (!isNewer(version, currentVersion)) return null
             return Release(
                 version = version,
-                title = release.text("name").ifBlank { "SimpMusic $version" },
+                title = release.text("name").ifBlank { "Nhạc Nhẽo $version" },
                 url = asset.text("browser_download_url"),
                 fileName = name,
                 size = asset.getValue("size").jsonPrimitive.long,

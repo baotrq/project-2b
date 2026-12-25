@@ -131,7 +131,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.album
-import simpmusic.composeapp.generated.resources.app_name
 import simpmusic.composeapp.generated.resources.live_badge
 import simpmusic.composeapp.generated.resources.description
 import simpmusic.composeapp.generated.resources.more
@@ -819,7 +818,7 @@ fun HomeItemContentPlaylist(
                         }
 
                         is ChartItem -> {
-                            stringResource(Res.string.app_name)
+                            "SimpMusic"
                         }
 
                         is PlaylistsResult -> {
