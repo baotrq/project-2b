@@ -1680,6 +1680,8 @@ if (getPlatform() == Platform.Android) {
   - **Full screen**: `VideoWindow`/`WatchPhoneTilt` in `VideoWindow.ios.kt`; the screen's allowed orientations come from `IosOrientation.kt` through the app delegate. **An iPhone now stays in portrait** outside full-screen video, as Android phones do; iPads turn freely.
   - **Music videos**: `IosMusicVideoPlayer` (`core/data/src/iosMain`), a muted second `AVPlayer` on the HLS stream; sound is read for the timing through `IosAudioCache.sound`, the video's audio kept only while it is being read.
 
+- **Fork: the iPhone app is on the download site (2026-12-25)**: `scripts/build-ipa.sh --publish`, from a Mac, uploads platform `ios` (`/download/ios`), an unsigned IPA people sign with their own Apple ID. It builds with signing off, so no certificate or provisioning profile goes in, strips debug symbols (they carried this Mac's folder paths), and refuses to make the IPA if the app still names the user or a signing certificate. A plain Xcode build's app, re-signed ad hoc, is **not** safe to hand out: the old signature's leftovers kept the developer's email and team id. The page people visit is now `baotrq.pages.dev/nhacnheo/`, in the Personal-Portfolio repo (`shared/downloads.ts` + `public/nhacnheo/index.html`); `nhacnheo.pages.dev` still hosts the files and `latest.json`, which its `/go/nhacnheo/<platform>` links and the apps' updaters read.
+
 ## 🔄 CLAUDE.md Auto-Update Rule (MANDATORY)
 
 After completing any of the following types of changes, the AI agent **MUST** update this CLAUDE.md file:

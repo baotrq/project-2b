@@ -29,6 +29,9 @@ node scripts/download-site/publish.mjs --version 2.5.0.11 windows=SimpMusic-Wind
 node scripts/download-site/publish.mjs --version 2.5.0.11 mac-arm=arm.dmg mac-intel=intel.dmg
 ```
 
+iPhone and iPad, from a Mac: `scripts/build-ipa.sh --publish` builds the unsigned IPA and uploads it
+as platform `ios`. People sign it with their own Apple ID.
+
 File names may hold only letters, digits, dots and dashes. Each file must be under 315 MB, wrangler's
 upload limit. The site's buttons and versions follow by themselves.
 

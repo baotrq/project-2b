@@ -8,6 +8,7 @@ const CONTENT_TYPES = {
   apk: "application/vnd.android.package-archive",
   zip: "application/zip",
   dmg: "application/x-apple-diskimage",
+  ipa: "application/octet-stream",
 };
 
 export default {
