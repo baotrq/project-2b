@@ -333,7 +333,7 @@ fun NowPlayingContentNhacNheo(
     // Fork: a video fills the page down to the title, its middle kept and its sides cut, until the
     // listener asks for the small whole one. Not on iPhone, whose video view cannot cut the sides.
     val videoTallChosen by sharedViewModel.playerVideoTall.collectAsStateWithLifecycle()
-    val canBeTall = getPlatform() == Platform.Android || getPlatform() == Platform.Desktop
+    val canBeTall = getPlatform() == Platform.Android || getPlatform() == Platform.Desktop || getPlatform() == Platform.iOS
     // The wide layout's panel stays composed while it grows into the full-size page. Android has one
     // surface per player, so the page takes the video over at once; Desktop's views share the frames.
     val inShell = LocalDesktopShell.current
@@ -731,9 +731,11 @@ private fun AppleMusicMainView(
         var videoBottom by remember { mutableFloatStateOf(0.5f) }
         // Fork: the page under a moving picture is that picture, mirrored and blurred (VideoMirror); where
         // that cannot be drawn, its colours stand in for it.
-        val mirrors = (getPlatform() == Platform.Android || getPlatform() == Platform.Desktop) && isLyricsBlurSupported()
+        val mirrors =
+            (getPlatform() == Platform.Android || getPlatform() == Platform.Desktop || getPlatform() == Platform.iOS) && isLyricsBlurSupported()
         // The animated artwork's page is only made this way on a phone.
-        val clipMirrors = getPlatform() == Platform.Android && isLyricsBlurSupported() && !LocalDesktopShell.current
+        val clipMirrors =
+            (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) && isLyricsBlurSupported() && !LocalDesktopShell.current
         val videoMirror = rememberVideoMirror()
         val clipMirror = rememberVideoMirror()
         val clipVeil = rememberMirrorVeil(clipStill.takeIf { clipMirrors })
@@ -1063,7 +1065,8 @@ private fun AppleMusicMainView(
                         } else {
                             sharedTypography
                         },
-                    onClick = { onSelectView(AppleMusicView.LYRICS) },
+                    // Fork: not a button; lyrics open with a swipe up or the Lyrics button.
+                    onClick = null,
                 )
                 AppleMusicBottomCluster(
                     state = state,

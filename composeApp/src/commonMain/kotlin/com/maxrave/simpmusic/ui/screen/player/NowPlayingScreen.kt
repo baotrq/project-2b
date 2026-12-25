@@ -774,7 +774,7 @@ fun NowPlayingScreenContent(
     val playerShowsVideo by sharedViewModel.playerShowsVideo.collectAsStateWithLifecycle()
     WatchPhoneTilt(
         enabled =
-            getPlatform() == Platform.Android &&
+            getPlatform() != Platform.Desktop &&
                 isExpanded &&
                 controllerState.isPlaying &&
                 (

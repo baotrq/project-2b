@@ -2,6 +2,7 @@
 package com.maxrave.simpmusic.expect.ui
 
 import kotlinx.cinterop.useContents
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
@@ -14,7 +15,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.interop.UIKitViewController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import com.maxrave.common.Config.MUSIC_VIDEO_PLAYER
 import com.maxrave.data.player.AvPlayerAdapter
+import com.maxrave.data.player.IosMusicVideoPlayer
 import com.maxrave.data.player.IosStreamRelay
 import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.streams.TimeLine
@@ -58,6 +61,9 @@ actual fun MediaPlayerView(url: String, modifier: Modifier, cropToBounds: Boolea
         videoGravity = if (cropToBounds) AVLayerVideoGravityResizeAspectFill else AVLayerVideoGravityResizeAspect
     } }
     val callback by rememberUpdatedState(onFirstFrame)
+    val frame by rememberVideoFrames(player, drawnInWindow, null, keep = false)
+    val hasFrame = frame != null
+    LaunchedEffect(drawnInWindow, hasFrame) { if (drawnInWindow && hasFrame) callback() }
     LaunchedEffect(controller) {
         // Through IosStreamRelay while a proxy, Secure DNS or "Downloaded music only" is set, like the songs.
         val item = AVPlayerItem.playerItemWithURL(NSURL.URLWithString(IosStreamRelay.wrap(url)) ?: return@LaunchedEffect)
@@ -72,8 +78,10 @@ actual fun MediaPlayerView(url: String, modifier: Modifier, cropToBounds: Boolea
             }
         try {
             player.play()
-            while (!controller.readyForDisplay) delay(50)
-            callback()
+            if (!drawnInWindow) {
+                while (!controller.readyForDisplay) delay(50)
+                callback()
+            }
             awaitCancellation()
         } finally {
             NSNotificationCenter.defaultCenter.removeObserver(loop)
@@ -85,23 +93,44 @@ actual fun MediaPlayerView(url: String, modifier: Modifier, cropToBounds: Boolea
             player.replaceCurrentItemWithPlayerItem(null)
         }
     }
-    UIKitViewController(factory = { controller }, modifier = modifier)
+    if (drawnInWindow) {
+        frame?.let {
+            Image(it, contentDescription = null, modifier = modifier,
+                contentScale = if (cropToBounds) ContentScale.Crop else ContentScale.Fit)
+        }
+    } else {
+        UIKitViewController(factory = { controller }, modifier = modifier)
+    }
+}
+
+/** The player a view of [playerName] shows: the music video's own, or the song's. */
+@Composable
+private fun videoPlayerNamed(playerName: String): AVPlayer {
+    if (playerName == MUSIC_VIDEO_PLAYER) return koinInject<IosMusicVideoPlayer>().player
+    // Follows the deck a crossfade hands over to.
+    val player by koinInject<AvPlayerAdapter>().currentPlayer.collectAsState()
+    return player
 }
 
 @Composable
 actual fun rememberVideoAspectRatio(playerName: String): Float? {
-    val player by koinInject<AvPlayerAdapter>().currentPlayer.collectAsState()
-    var ratio by remember { mutableStateOf<Float?>(null) }
+    val player = videoPlayerNamed(playerName)
+    // Known from the first composition, or a video already loaded would open at the wrong shape.
+    var ratio by remember(player) { mutableStateOf(player.videoRatio()) }
     LaunchedEffect(player) {
         while (true) {
-            ratio = player.currentItem?.presentationSize?.let {
-                it.useContents { if (height > 0) (width / height).toFloat() else null }
-            }
+            ratio = player.videoRatio()
             delay(500)
         }
     }
     return ratio
 }
+
+private fun AVPlayer.videoRatio(): Float? =
+    currentItem?.presentationSize?.useContents { if (height > 0) (width / height).toFloat() else null }
+
+@Composable
+actual fun KeepVideoPictureReady(playerName: String) = KeepPicture(videoPlayerNamed(playerName))
 
 @Composable
 actual fun MediaPlayerViewWithSubtitle(modifier: Modifier, playerName: String, shouldPip: Boolean,
@@ -109,8 +138,7 @@ actual fun MediaPlayerViewWithSubtitle(modifier: Modifier, playerName: String, s
     timelineState: TimeLine, lyricsData: Lyrics?, translatedLyricsData: Lyrics?,
     mainTextStyle: TextStyle, translatedTextStyle: TextStyle, cropToFill: Boolean,
     onFrame: ((pixels: IntArray, width: Int, height: Int) -> Unit)?, drawnInWindow: Boolean) {
-    // Follows the deck a crossfade hands over to.
-    val player by koinInject<AvPlayerAdapter>().currentPlayer.collectAsState()
+    val player = videoPlayerNamed(playerName)
     val offset by koinInject<DataStoreManager>().lyricsOffsetMs.collectAsState(0)
     val controller = remember(player) { AVPlayerViewController().apply {
         this.player = player
@@ -121,12 +149,24 @@ actual fun MediaPlayerViewWithSubtitle(modifier: Modifier, playerName: String, s
         // Leaving the app while a video plays carries it on in Picture in Picture, as Android does.
         canStartPictureInPictureAutomaticallyFromInline = shouldPip
     } }
+    SideEffect {
+        controller.videoGravity = if (cropToFill) AVLayerVideoGravityResizeAspectFill else AVLayerVideoGravityResizeAspect
+    }
+    val frame by rememberVideoFrames(player, drawnInWindow, onFrame)
     val ratio = rememberVideoAspectRatio(playerName)
     val nowPlaying by koinInject<MediaPlayerHandler>().nowPlayingState.collectAsState()
     Box(modifier) {
-        if (ratio != null) key(controller) { UIKitViewController(factory = { controller }, modifier = Modifier.fillMaxSize()) }
-        else AsyncImage(model = nowPlaying.songEntity?.thumbnails, contentDescription = null,
-            contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+        val drawn = frame
+        when {
+            drawn != null ->
+                Image(drawn, contentDescription = null, modifier = Modifier.fillMaxSize(),
+                    contentScale = if (cropToFill) ContentScale.Crop else ContentScale.Fit)
+            !drawnInWindow && ratio != null ->
+                key(controller) { UIKitViewController(factory = { controller }, modifier = Modifier.fillMaxSize(), interactive = false) }
+            else ->
+                AsyncImage(model = nowPlaying.songEntity?.thumbnails, contentDescription = null,
+                    contentScale = if (cropToFill) ContentScale.Crop else ContentScale.Fit, modifier = Modifier.fillMaxSize())
+        }
         if (shouldShowSubtitle) {
             val time = timelineState.current - offset
             val line = lyricsData?.lines?.lastOrNull { (it.startTimeMs.toLongOrNull() ?: Long.MAX_VALUE) <= time }

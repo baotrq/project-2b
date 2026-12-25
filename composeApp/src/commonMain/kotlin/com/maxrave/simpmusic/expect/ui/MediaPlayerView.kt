@@ -18,7 +18,7 @@ expect fun MediaPlayerView(
     // so a caller with a picture to show meanwhile keeps it on top until this fires.
     onFirstFrame: () -> Unit = {},
     // Draws the video as part of the page rather than on a surface of its own, so the page can fade, blur
-    // and copy it (VideoMirror). Android only so far.
+    // and copy it (VideoMirror). Android and iOS only.
     drawnInWindow: Boolean = false,
 )
 
@@ -35,11 +35,11 @@ expect fun MediaPlayerViewWithSubtitle(
     translatedLyricsData: Lyrics? = null,
     mainTextStyle: TextStyle,
     translatedTextStyle: TextStyle,
-    // Fills the frame with the middle of the video, cutting the rest. Android only so far: the others
-    // still show the whole video, so only ask for it there.
+    // Fills the frame with the middle of the video, cutting the rest. Android and iOS only: Desktop
+    // still shows the whole video, so don't ask for it there.
     cropToFill: Boolean = false,
     // Small copies of the picture on screen (ARGB pixels, width, height) a couple of times a second, for
-    // colouring what is around it. Android only so far.
+    // colouring what is around it. Android and iOS only so far.
     onFrame: ((pixels: IntArray, width: Int, height: Int) -> Unit)? = null,
     // As for MediaPlayerView.
     drawnInWindow: Boolean = false,
@@ -52,3 +52,10 @@ expect fun MediaPlayerViewWithSubtitle(
  */
 @Composable
 expect fun rememberVideoAspectRatio(playerName: String): Float?
+
+/**
+ * Has the picture of [playerName]'s video at hand while nothing draws it, so a player growing out of the
+ * mini player shows the video from its first frame. Only iOS needs telling.
+ */
+@Composable
+expect fun KeepVideoPictureReady(playerName: String)

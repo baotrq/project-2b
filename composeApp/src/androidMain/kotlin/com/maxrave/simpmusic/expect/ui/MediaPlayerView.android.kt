@@ -75,3 +75,6 @@ actual fun MediaPlayerViewWithSubtitle(
         drawnInWindow = drawnInWindow,
     )
 }
+
+@Composable
+actual fun KeepVideoPictureReady(playerName: String) = Unit

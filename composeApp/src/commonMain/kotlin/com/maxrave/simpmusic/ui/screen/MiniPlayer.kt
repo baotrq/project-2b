@@ -128,6 +128,9 @@ import com.maxrave.domain.utils.connectArtists
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.toggleMiniPlayer
+import com.maxrave.simpmusic.expect.ui.KeepVideoPictureReady
+import com.maxrave.common.Config.MAIN_PLAYER
+import com.maxrave.common.Config.MUSIC_VIDEO_PLAYER
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.extension.LeftToRight
 import com.maxrave.simpmusic.extension.elapsedLabel
@@ -222,6 +225,8 @@ fun MiniPlayer(
     LaunchedEffect(luminance, isVisible) { if (isVisible) MiniPlayerAnchor.glassLuminance = luminance }
     // In video mode the video stays loaded behind the bar, so pulling the player up shows it at once.
     KeepMusicVideoReady(sharedViewModel.musicVideos, enabled = isVisible)
+    val restingMusicVideo by sharedViewModel.musicVideos.shown.collectAsStateWithLifecycle()
+    if (isVisible) KeepVideoPictureReady(if (restingMusicVideo != null) MUSIC_VIDEO_PLAYER else MAIN_PLAYER)
 
     val isDarkTheme = LocalIsDarkTheme.current
     val textColor by animateColorAsState(

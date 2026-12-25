@@ -58,7 +58,7 @@ class MusicVideos(
     private val dataStoreManager: DataStoreManager,
     private val player: MusicVideoPlayer?,
 ) {
-    /** False where no second player exists yet (iPhone). */
+    /** False where no second player is bound. */
     val available: Boolean = player != null
 
     private data class Song(

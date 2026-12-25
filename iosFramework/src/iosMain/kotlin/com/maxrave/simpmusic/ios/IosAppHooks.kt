@@ -24,6 +24,8 @@ fun iosSetWebViewLinkBridge(bridge: WebViewLinkBridge) = com.maxrave.simpmusic.i
 
 fun iosSetSecureDnsBridge(bridge: SecureDnsBridge) = com.maxrave.simpmusic.iosSetSecureDnsBridge(bridge)
 
+fun iosSupportedOrientations(): ULong = com.maxrave.simpmusic.expect.iosSupportedOrientations()
+
 /** What Swift's GoogleCast listeners report (CastBridge.swift); composeApp's own object is not exported. */
 object CastEvents {
     fun devicesChanged(

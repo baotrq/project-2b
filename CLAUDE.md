@@ -1675,6 +1675,11 @@ if (getPlatform() == Platform.Android) {
   - **Desktop** (2026-12-25): mpv frames are plain Compose images, so the mirror needs nothing special. A view asks `MpvVideoFrameSource` for frames in the video's own shape (`requestSize`, the largest wins), so the panel and the full-size page draw one picture at once and crop or fit it themselves; Android DeX has one surface, so there only the size being moved to draws the video. The full-size page mirrors the whole video behind Queue and Lyrics (`DesktopVideoPage`). `VideoScreen` puts the window full screen (`VideoWindow`), takes Esc through `DesktopFullscreen.onEscape` and restores the window on the way out; a mouse move shows its controls. A DeX or wide window is never turned.
   - **`MainActivity` handles `orientation` itself** (`configChanges`), so a turn no longer recreates it. A phone lying on its side is over 840dp wide, so every tablet/Desktop-shell test in `App.kt` also asks `isPhoneScreen()`. Orientation is held through `Activity.holdOrientation`, which wins over the portrait lock.
 
+- **Fork: the video mode on iPhone (2026-12-25)**: replaces "Android only so far" in the entry above, and the tall cropped video.
+  - **The player page draws the video itself** (`rememberVideoFrames`, `VideoFrames.ios.kt`): with `drawnInWindow`, frames come off the `AVPlayer` through `AVPlayerItemVideoOutput` (at most 720 lines) and Compose draws them, so the mirror, the fades and the travelling video work as on Android. Full screen keeps the native view. The same reader feeds `onFrame`. The simulator is not used on this project; test on the phone.
+  - **Full screen**: `VideoWindow`/`WatchPhoneTilt` in `VideoWindow.ios.kt`; the screen's allowed orientations come from `IosOrientation.kt` through the app delegate. **An iPhone now stays in portrait** outside full-screen video, as Android phones do; iPads turn freely.
+  - **Music videos**: `IosMusicVideoPlayer` (`core/data/src/iosMain`), a muted second `AVPlayer` on the HLS stream; sound is read for the timing through `IosAudioCache.sound`, the video's audio kept only while it is being read.
+
 ## 🔄 CLAUDE.md Auto-Update Rule (MANDATORY)
 
 After completing any of the following types of changes, the AI agent **MUST** update this CLAUDE.md file:

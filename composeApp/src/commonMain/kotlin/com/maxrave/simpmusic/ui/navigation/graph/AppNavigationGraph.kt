@@ -144,8 +144,8 @@ fun AppNavigationGraph(
                 )
             }
         }
-        // Fork: on Android the phone turns as this opens and closes, so a page sliding by would only add to it.
-        val turns = getPlatform() == Platform.Android
+        // Fork: on a phone the screen turns as this opens and closes, so a page sliding by would only add to it.
+        val turns = getPlatform() != Platform.Desktop
         composable<FullscreenDestination>(
             enterTransition = { if (turns) fadeIn(tween(FULLSCREEN_FADE_MS)) else null },
             exitTransition = { if (turns) fadeOut(tween(FULLSCREEN_FADE_MS)) else null },

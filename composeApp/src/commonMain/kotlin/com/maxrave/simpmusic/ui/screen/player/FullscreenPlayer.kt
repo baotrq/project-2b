@@ -110,8 +110,8 @@ fun FullscreenPlayer(
     hideNavBar: () -> Unit = {},
     showNavBar: () -> Unit = {},
 ) {
-    // Fork: Android and Desktop have a full-screen video of their own; iPhone keeps this one.
-    if (getPlatform() == Platform.Android || getPlatform() == Platform.Desktop) {
+    // Fork: every platform has a full-screen video of its own.
+    if (getPlatform() == Platform.Android || getPlatform() == Platform.Desktop || getPlatform() == Platform.iOS) {
         VideoScreen(navController, sharedViewModel, hideNavBar, showNavBar)
         return
     }

@@ -17,6 +17,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    // Portrait on a phone, unless the full-screen video holds another way round (IosOrientation.kt).
+    func application(_ application: UIApplication,
+                     supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        UIInterfaceOrientationMask(rawValue: UInt(IosAppHooksKt.iosSupportedOrientations()))
+    }
+
     func application(_ application: UIApplication,
                      handleEventsForBackgroundURLSession identifier: String,
                      completionHandler: @escaping () -> Void) {

@@ -73,7 +73,8 @@ import kotlin.math.roundToLong
 internal fun AppleMusicLyricStrip(
     state: NowPlayingContentState,
     typography: AppleMusicTypography,
-    onClick: () -> Unit,
+    // Null leaves the line with no tap area at all.
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val lyrics = state.screenData.lyricsData?.lyrics
@@ -114,11 +115,17 @@ internal fun AppleMusicLyricStrip(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clickable(
-                    enabled = synced,
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClick,
+                .then(
+                    if (onClick == null) {
+                        Modifier
+                    } else {
+                        Modifier.clickable(
+                            enabled = synced,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onClick,
+                        )
+                    },
                 ),
     ) { shown ->
         val lineText = (shown as? StripContent.Sung)?.line?.displayText().orEmpty()
