@@ -14,15 +14,14 @@ expect fun VideoWindow(
 )
 
 /**
- * Tells when the phone itself is turned: [onSideways] when it goes from upright to lying on its side,
- * [onUpright] when it comes back. Only a turn made while [enabled] counts, never the way the phone was
- * held to begin with. Quiet while the system's auto-rotate is off, and on anything but an Android phone.
+ * Calls [onUpright] when the phone, once held on its side, is stood up again while [enabled]. Quiet
+ * while Android's auto-rotate is off, and on anything but a phone. Laying the phone on its side does
+ * nothing: full screen opens by its button alone.
  */
 @Composable
 expect fun WatchPhoneTilt(
     enabled: Boolean,
-    onSideways: () -> Unit = {},
-    onUpright: () -> Unit = {},
+    onUpright: () -> Unit,
 )
 
 /**

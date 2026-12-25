@@ -55,11 +55,9 @@ private const val HELD_FOR_MS = 250L
 @Composable
 actual fun WatchPhoneTilt(
     enabled: Boolean,
-    onSideways: () -> Unit,
     onUpright: () -> Unit,
 ) {
     val context = LocalContext.current
-    val sideways by rememberUpdatedState(onSideways)
     val upright by rememberUpdatedState(onUpright)
     if (!enabled || !isPhoneScreen()) return
     DisposableEffect(context) {
@@ -87,8 +85,7 @@ actual fun WatchPhoneTilt(
                     if (lying == null || lying == settled || now - since < HELD_FOR_MS) return
                     val first = settled == null
                     settled = lying
-                    if (first || !autoRotateOn()) return
-                    if (lying) sideways() else upright()
+                    if (!first && !lying && autoRotateOn()) upright()
                 }
 
                 private fun autoRotateOn(): Boolean =

@@ -37,7 +37,6 @@ actual fun VideoWindow(
 @Composable
 actual fun WatchPhoneTilt(
     enabled: Boolean,
-    onSideways: () -> Unit,
     onUpright: () -> Unit,
 ) = Unit
 

@@ -36,10 +36,8 @@ actual fun VideoWindow(
 @Composable
 actual fun WatchPhoneTilt(
     enabled: Boolean,
-    onSideways: () -> Unit,
     onUpright: () -> Unit,
 ) {
-    val sideways by rememberUpdatedState(onSideways)
     val upright by rememberUpdatedState(onUpright)
     if (!enabled || !isPhone()) return
     DisposableEffect(Unit) {
@@ -57,9 +55,7 @@ actual fun WatchPhoneTilt(
                 if (now == settled) return@addObserverForName
                 val first = settled == null
                 settled = now
-                if (!first) {
-                    if (now) sideways() else upright()
-                }
+                if (!first && !now) upright()
             }
         onDispose {
             NSNotificationCenter.defaultCenter.removeObserver(observer)
