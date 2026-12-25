@@ -331,9 +331,14 @@ fun NowPlayingContentNhacNheo(
         }
     val fullscreenCanvas = videoPlayer == null && state.screenData.canvasData?.let { !it.isAnimatedArtwork() } == true
     // Fork: a video fills the page down to the title, its middle kept and its sides cut, until the
-    // listener asks for the small whole one. A phone's page only: a tablet's or Desktop's panel is wide.
+    // listener asks for the small whole one. Not on iPhone, whose video view cannot cut the sides.
     val videoTallChosen by sharedViewModel.playerVideoTall.collectAsStateWithLifecycle()
-    val canBeTall = getPlatform() == Platform.Android && !LocalDesktopShell.current
+    val canBeTall = getPlatform() == Platform.Android || getPlatform() == Platform.Desktop
+    // The wide layout's panel stays composed while it grows into the full-size page. Android has one
+    // surface per player, so the page takes the video over at once; Desktop's views share the frames.
+    val inShell = LocalDesktopShell.current
+    val drawsVideo = !(inShell && getPlatform() == Platform.Android && DesktopPlayerMotion.target == DESKTOP_PLAYER_FULL)
+    if (inShell) SideEffect { DesktopPlayerMotion.videoShown = videoPlayer != null }
     val showVersionSwitch = hasOwnVideo || hasMusicVideo
     val showCanvasBackdrop =
         viewState == AppleMusicView.MAIN &&
@@ -413,6 +418,7 @@ fun NowPlayingContentNhacNheo(
                 panelDrag = panelDrag,
                 onPanelDragStart = { if (panelView == null) panelView = AppleMusicView.LYRICS },
                 videoPlayer = videoPlayer,
+                drawsVideo = drawsVideo,
                 videoKey = if (videoPlayer == MUSIC_VIDEO_PLAYER) musicVideoShown else state.videoId,
                 videoTall = canBeTall && videoTallChosen,
                 onVideoTallChange = { tall: Boolean -> sharedViewModel.setPlayerVideoTall(tall) }.takeIf { canBeTall },
@@ -621,6 +627,7 @@ private fun AppleMusicMainView(
     onPanelDragStart: () -> Unit,
     // Fork: the player whose picture shows, null for the cover (the Song / Video switch), and the video's id.
     videoPlayer: String?,
+    drawsVideo: Boolean,
     videoKey: String?,
     // Fork: tall and cropped, or small and whole; null change = this window only has the small one.
     videoTall: Boolean,
@@ -724,10 +731,12 @@ private fun AppleMusicMainView(
         var videoBottom by remember { mutableFloatStateOf(0.5f) }
         // Fork: the page under a moving picture is that picture, mirrored and blurred (VideoMirror); where
         // that cannot be drawn, its colours stand in for it.
-        val mirrors = getPlatform() == Platform.Android && isLyricsBlurSupported() && !LocalDesktopShell.current
+        val mirrors = (getPlatform() == Platform.Android || getPlatform() == Platform.Desktop) && isLyricsBlurSupported()
+        // The animated artwork's page is only made this way on a phone.
+        val clipMirrors = getPlatform() == Platform.Android && isLyricsBlurSupported() && !LocalDesktopShell.current
         val videoMirror = rememberVideoMirror()
         val clipMirror = rememberVideoMirror()
-        val clipVeil = rememberMirrorVeil(clipStill.takeIf { mirrors })
+        val clipVeil = rememberMirrorVeil(clipStill.takeIf { clipMirrors })
         val videoAmbient =
             rememberVideoAmbient(
                 video = videoKey,
@@ -819,7 +828,7 @@ private fun AppleMusicMainView(
             }
         }
         // The animated artwork's page, the same way, once its still has said how tall it is.
-        val clipShown = mirrors && meshPage && animatedArtwork != null && clipFrameHeight > 0.dp && playerSettled
+        val clipShown = clipMirrors && meshPage && animatedArtwork != null && clipFrameHeight > 0.dp && playerSettled
         val clipLight by animateFloatAsState(
             targetValue = if (clipShown) 1f else 0f,
             animationSpec = tween(if (clipShown) VIDEO_LIGHT_IN_MS else VIDEO_LIGHT_OUT_MS),
@@ -878,6 +887,7 @@ private fun AppleMusicMainView(
                 fullscreenCanvas = fullscreenCanvas,
                 animatedArtwork = animatedArtwork,
                 videoPlayer = videoPlayer,
+                drawsVideo = drawsVideo,
                 videoTallness = tallness,
                 onVideoTallChange = onVideoTallChange,
                 showVideoOverlay = showVideoOverlay,
@@ -891,7 +901,7 @@ private fun AppleMusicMainView(
                 onVideoFrame = videoAmbient::offer,
                 videoBars = videoAmbient.bars,
                 videoMirror = videoMirror.takeIf { mirrors },
-                clipMirror = clipMirror.takeIf { mirrors },
+                clipMirror = clipMirror.takeIf { clipMirrors },
                 onCoverBitmap = { coverBitmap = it },
                 onClipStill = { still, height ->
                     clipStill = still
@@ -917,7 +927,7 @@ private fun AppleMusicMainView(
         // laid back OVER the clip's lower part instead — the same mesh at the same size and seam, so it
         // matches the page beneath it pixel for pixel — faded in over the stretch the cover dissolves
         // over, ending at the clip's bottom edge.
-        if (!mirrors && meshPage && animatedArtwork != null && clipFrameHeight > 0.dp) {
+        if (!clipMirrors && meshPage && animatedArtwork != null && clipFrameHeight > 0.dp) {
             AppleMusicMeshBackdrop(
                 mesh = mesh,
                 seam = meshSeam,
@@ -1463,6 +1473,7 @@ private fun AppleMusicArtworkPage(
     fullscreenCanvas: Boolean,
     animatedArtwork: NowPlayingScreenData.CanvasData?,
     videoPlayer: String?,
+    drawsVideo: Boolean,
     // 0 = the small whole video, 1 = tall and cropped; between them while it changes.
     videoTallness: Float,
     onVideoTallChange: ((Boolean) -> Unit)?,
@@ -1703,7 +1714,7 @@ private fun AppleMusicArtworkPage(
                                         },
                                     ),
                             ) {
-                            key(videoPlayer) {
+                            if (drawsVideo) key(videoPlayer) {
                             MediaPlayerViewWithSubtitle(
                                 playerName = videoPlayer,
                                 drawnInWindow = videoMirror != null,

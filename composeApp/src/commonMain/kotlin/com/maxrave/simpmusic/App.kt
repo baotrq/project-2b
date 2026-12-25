@@ -277,6 +277,10 @@ fun App(
     var isDesktopPlayerFull by rememberSaveable {
         mutableStateOf(false)
     }
+    // The screen full-screen video was opened over from the full-size player, to come back to that size.
+    var fullPlayerOver by rememberSaveable {
+        mutableStateOf<String?>(null)
+    }
 
     // Fullscreen
     var isInFullscreen by rememberSaveable {
@@ -601,9 +605,13 @@ fun App(
         }
         if (navBackStackEntry?.destination?.route?.contains("FullscreenDestination") == true) {
             isShowNowPlaylistScreen = false
+            if (isDesktopPlayerFull) fullPlayerOver = navController.previousBackStackEntry?.id
+            isDesktopPlayerFull = false
+        } else {
+            // The full-size player covers the content, so a new screen would open out of sight under it.
+            isDesktopPlayerFull = fullPlayerOver != null && navBackStackEntry?.id == fullPlayerOver
+            fullPlayerOver = null
         }
-        // The full-size player covers the content, so a new screen would open out of sight under it.
-        isDesktopPlayerFull = false
         // Wrapped counts as fullscreen for the same reason the video player does: it is a
         // full-bleed reel, and the rail and the mini player would sit on top of the card the user
         // is meant to be reading — and on top of every card captured as a share image.
@@ -969,7 +977,10 @@ fun App(
                                         .fillMaxSize()
                                         .weight(1f)
                                         .then(
-                                            if (isDesktopShell) {
+                                            // The full-screen video takes the whole window, edge to edge.
+                                            if (isDesktopShell &&
+                                                navBackStackEntry?.destination?.hasRoute(FullscreenDestination::class) != true
+                                            ) {
                                                 Modifier
                                                     .padding(start = 8.dp, top = desktopPanelTop, end = 8.dp, bottom = 8.dp)
                                                     .clip(RoundedCornerShape(12.dp))

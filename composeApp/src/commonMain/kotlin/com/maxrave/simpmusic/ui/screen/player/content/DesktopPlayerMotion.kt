@@ -35,6 +35,7 @@ import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.ui.component.DESKTOP_STRIP_NARROW_WIDTH
+import com.maxrave.simpmusic.ui.screen.player.video.rememberVideoMirror
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import kotlin.math.roundToInt
@@ -78,7 +79,10 @@ internal object DesktopPlayerMotion {
     /** Plain field, written in layout, read in the next draw: never a reason to recompose. */
     var rowWidthPx = 0
 
-    fun isFlying(): Boolean = position.value > DESKTOP_PLAYER_PANEL && position.value < DESKTOP_PLAYER_FULL
+    /** A video stands where the cover would, so no cover is flown between the two sizes. */
+    var videoShown by mutableStateOf(false)
+
+    fun isFlying(): Boolean = !videoShown && position.value > DESKTOP_PLAYER_PANEL && position.value < DESKTOP_PLAYER_FULL
 
     /** The real covers hide while their stand-in is in the air. */
     fun coverAlpha(): Float = if (isFlying()) 0f else 1f
@@ -118,13 +122,15 @@ private fun Density.panelCardWidthPx(rowWidth: Int): Int = (DesktopPlayerMotion.
 @Composable
 internal fun DesktopPlayerLayers(
     sharedViewModel: SharedViewModel,
-    page: @Composable (PlatformBackdrop) -> Unit,
+    page: @Composable (PlatformBackdrop, DesktopVideoPage) -> Unit,
     panel: @Composable () -> Unit,
 ) {
     val motion = DesktopPlayerMotion
     val showPage by remember { derivedStateOf { motion.target == DESKTOP_PLAYER_FULL || motion.position.value > DESKTOP_PLAYER_PANEL } }
     val showPanel by remember { derivedStateOf { motion.target != DESKTOP_PLAYER_FULL || motion.position.value < DESKTOP_PLAYER_FULL } }
     val backdrop = rememberBackdrop(Color.Black)
+    val videoMirror = rememberVideoMirror()
+    val videoPage = remember(videoMirror) { DesktopVideoPage(videoMirror) }
     // The full-size page's own glass (its > button, the lyrics' glass) draws flat on Android. On an
     // Honor Magic Pad 2 held sideways, the page's glass together with the capsule's glass and its
     // brightness sampling made the status bar strip flicker with old player pixels every other frame,
@@ -163,6 +169,7 @@ internal fun DesktopPlayerLayers(
             if (showPage) {
                 DesktopPlayerBackdrop(
                     sharedViewModel = sharedViewModel,
+                    video = videoPage,
                     modifier =
                         Modifier
                             .pinnedToEnd { windowWidth -> windowWidth - FULL_PAGE_LEFT.roundToPx() - CARD_MARGIN.roundToPx() }
@@ -177,7 +184,7 @@ internal fun DesktopPlayerLayers(
                             },
                 ) {
                     CompositionLocalProvider(LocalLiquidGlassEnabled provides pageGlass) {
-                        page(backdrop)
+                        page(backdrop, videoPage)
                     }
                 }
             }

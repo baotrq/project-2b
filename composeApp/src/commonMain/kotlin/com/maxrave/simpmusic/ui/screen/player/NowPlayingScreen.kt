@@ -753,7 +753,8 @@ fun NowPlayingScreenContent(
             onShowVoteDialog = { showVoteDialog = true },
             onLyricsOffsetChange = { sharedViewModel.setLyricsOffsetMs(it) },
             onEnterFullscreenVideo = {
-                onDismiss()
+                // Desktop's player closes as the video opens (App), which has to see what size it was.
+                if (onDesktopExpand == null) onDismiss()
                 navController.navigate(FullscreenDestination)
             },
             onDismiss = onDismiss,
@@ -1021,8 +1022,8 @@ fun NowPlayingScreenContent(
     if (onDesktopExpand != null) {
         DesktopPlayerLayers(
             sharedViewModel = sharedViewModel,
-            page = { backdrop ->
-                DesktopPlayerPage(state = state, actions = actions, sharedViewModel = sharedViewModel, backdrop = backdrop)
+            page = { backdrop, video ->
+                DesktopPlayerPage(state = state, actions = actions, sharedViewModel = sharedViewModel, backdrop = backdrop, video = video)
             },
             panel = {
                 styleContent()

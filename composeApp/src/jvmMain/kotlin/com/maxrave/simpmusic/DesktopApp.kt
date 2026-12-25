@@ -464,7 +464,11 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                 }
             },
             onKeyEvent = { event ->
-                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape && DesktopFullscreen.isFullscreen) {
+                val escape = DesktopFullscreen.onEscape
+                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape && escape != null) {
+                    escape()
+                    true
+                } else if (event.type == KeyEventType.KeyDown && event.key == Key.Escape && DesktopFullscreen.isFullscreen) {
                     DesktopFullscreen.toggle()
                     true
                 } else {

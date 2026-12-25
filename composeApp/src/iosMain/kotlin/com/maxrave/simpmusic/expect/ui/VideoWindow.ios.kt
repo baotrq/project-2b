@@ -3,7 +3,10 @@ package com.maxrave.simpmusic.expect.ui
 import androidx.compose.runtime.Composable
 
 @Composable
-actual fun VideoWindow(sideways: Boolean) = Unit
+actual fun VideoWindow(
+    sideways: Boolean,
+    onLeave: () -> Unit,
+) = Unit
 
 @Composable
 actual fun WatchPhoneTilt(

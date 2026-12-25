@@ -20,7 +20,10 @@ import com.maxrave.simpmusic.extension.holdOrientation
 import com.maxrave.simpmusic.extension.isPhoneSizedScreen
 
 @Composable
-actual fun VideoWindow(sideways: Boolean) {
+actual fun VideoWindow(
+    sideways: Boolean,
+    onLeave: () -> Unit,
+) {
     val activity = LocalContext.current.findActivity()
     LaunchedEffect(activity, sideways) {
         activity.holdOrientation(

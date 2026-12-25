@@ -41,6 +41,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -64,6 +69,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,6 +80,15 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.kyant.backdrop.highlight.Highlight
 import com.maxrave.common.Config.MAIN_PLAYER
+import com.maxrave.common.Config.MUSIC_VIDEO_PLAYER
+import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.expect.ui.isLyricsBlurSupported
+import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.ui.screen.player.video.VideoMirror
+import com.maxrave.simpmusic.ui.screen.player.video.VideoMirrorBackdrop
+import com.maxrave.simpmusic.ui.screen.player.video.WatchMusicVideo
+import com.maxrave.simpmusic.ui.screen.player.video.mirrorVeil
+import com.maxrave.simpmusic.ui.screen.player.video.mirroredBy
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.simpmusic.expect.ui.MediaPlayerView
@@ -126,19 +141,63 @@ private const val CONTENT_FADE_MS = 180
 internal const val COVER_MELT_FRACTION = 0.14f
 private const val MELT_STEPS = 16
 
+// How far in from each edge a video melts: less than the cover, or it would eat the picture.
+private const val VIDEO_MELT_FRACTION = 0.08f
+private const val VIDEO_LIGHT_MS = 700
+
+// Over the mirrored video, so the white text of Queue and Lyrics stays readable on a bright one.
+private const val VIDEO_SCRIM_ALPHA = 0.3f
+
+/** Fork: what the full-size page shows of a video, for its backdrop to mirror. */
+@Stable
+internal class DesktopVideoPage(
+    val mirror: VideoMirror,
+) {
+    var shown by mutableStateOf(false)
+    var veil by mutableStateOf(Color.Black)
+
+    // In window pixels; the page and its backdrop are the same size in the same place.
+    var pageTop by mutableFloatStateOf(0f)
+    var pageHeight by mutableFloatStateOf(1f)
+    var frameTop by mutableFloatStateOf(0f)
+    var frameBottom by mutableFloatStateOf(0f)
+
+    fun top(): Float = (frameTop - pageTop) / pageHeight.coerceAtLeast(1f)
+
+    fun bottom(): Float = (frameBottom - pageTop) / pageHeight.coerceAtLeast(1f)
+}
+
 /**
- * Fork: the colours behind Desktop's full-size player: a mesh of the artwork's own colours. Recorded
- * as the glass source for the page's own buttons, which are its siblings.
+ * Fork: the colours behind Desktop's full-size player: a mesh of the artwork's own colours, or, under a
+ * video, the video itself mirrored and blurred. Recorded as the glass source for the page's own
+ * buttons, which are its siblings.
  */
 @Composable
 internal fun DesktopPlayerBackdrop(
     sharedViewModel: SharedViewModel,
+    video: DesktopVideoPage,
     modifier: Modifier = Modifier,
 ) {
     val screenData by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
     val mesh = rememberAppleMusicMesh(artwork = screenData.bitmap, seed = screenData.thumbnailURL.hashCode())
     Box(modifier = modifier.background(Color.Black)) {
         AppleMusicMeshBackdrop(mesh = mesh, seam = 0.dp, modifier = Modifier.fillMaxSize())
+        val light by animateFloatAsState(
+            targetValue = if (video.shown) 1f else 0f,
+            animationSpec = tween(VIDEO_LIGHT_MS),
+            label = "desktopPlayerVideoLight",
+        )
+        // Nothing of it exists in Song mode.
+        if (light > 0f) {
+            VideoMirrorBackdrop(
+                mirror = video.mirror,
+                top = video::top,
+                bottom = video::bottom,
+                veil = video.veil,
+                modifier = Modifier.alpha(light),
+            )
+            Box(Modifier.fillMaxSize().alpha(light).background(Color.Black.copy(alpha = VIDEO_SCRIM_ALPHA)))
+        }
     }
 }
 
@@ -155,6 +214,7 @@ internal fun DesktopPlayerPage(
     actions: NowPlayingContentActions,
     sharedViewModel: SharedViewModel,
     backdrop: PlatformBackdrop,
+    video: DesktopVideoPage,
 ) {
     val paletteColor = state.startColor.value
     val seedColor = if (paletteColor == Color.Black) seed else paletteColor
@@ -165,6 +225,10 @@ internal fun DesktopPlayerPage(
         modifier =
             Modifier
                 .fillMaxSize()
+                .onGloballyPositioned {
+                    video.pageTop = it.positionInWindow().y
+                    video.pageHeight = it.size.height.toFloat()
+                }
                 // Home stays composed underneath, and must not take this page's clicks and scrolls.
                 .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {},
     ) {
@@ -173,6 +237,7 @@ internal fun DesktopPlayerPage(
                 state = state,
                 actions = actions,
                 sharedViewModel = sharedViewModel,
+                video = video,
                 modifier = Modifier.weight(5f).fillMaxHeight().padding(top = LEFT_COLUMN_TOP, start = 16.dp, end = 16.dp),
             )
             Column(modifier = Modifier.weight(4f).fillMaxHeight().padding(top = 16.dp, end = 24.dp)) {
@@ -212,13 +277,37 @@ private fun DesktopPlayerArtworkColumn(
     state: NowPlayingContentState,
     actions: NowPlayingContentActions,
     sharedViewModel: SharedViewModel,
+    video: DesktopVideoPage,
     modifier: Modifier = Modifier,
 ) {
     val typography = rememberAppleMusicTypography()
     val playerShowsVideo by sharedViewModel.playerShowsVideo.collectAsStateWithLifecycle()
-    val canvas = state.screenData.canvasData
-    val hasVideoVersion = canvas == null && state.screenData.isVideo && state.shouldShowVideo
-    val showVideo = hasVideoVersion && playerShowsVideo
+    // As on the Nhạc Nhẽo page: a video track shows its own picture, a song the music video found for
+    // it, which plays silent beside it once it has loaded.
+    WatchMusicVideo(sharedViewModel.musicVideos, enabled = !state.castState.isRemote)
+    val musicVideo by sharedViewModel.musicVideos.state.collectAsStateWithLifecycle()
+    val musicVideoShown by sharedViewModel.musicVideos.shown.collectAsStateWithLifecycle()
+    val hasMusicVideo = musicVideo.videoId != null && musicVideo.songId == state.videoId && !state.castState.isRemote
+    val hasOwnVideo = state.screenData.isVideo && state.shouldShowVideo
+    val videoPlayer =
+        when {
+            !playerShowsVideo -> null
+            hasOwnVideo -> MAIN_PLAYER
+            hasMusicVideo && musicVideoShown != null -> MUSIC_VIDEO_PLAYER
+            else -> null
+        }
+    val hasVideoVersion = hasOwnVideo || hasMusicVideo
+    val showVideo = videoPlayer != null
+    val canvas = state.screenData.canvasData.takeIf { !showVideo }
+    val mirrors = showVideo && isLyricsBlurSupported()
+    SideEffect {
+        video.shown = mirrors
+        DesktopPlayerMotion.videoShown = showVideo
+    }
+    DisposableEffect(video) { onDispose { video.shown = false } }
+    // Android has one surface per player: only the size being moved to draws the video. Desktop's
+    // views share the frames.
+    val drawsVideo = getPlatform() == Platform.Desktop || DesktopPlayerMotion.target == DESKTOP_PLAYER_FULL
     val showCanvas = canvas != null && canvas.isVideo
     // The phone's two-cover crossfade. Only over a still cover, as there.
     val crossfadeDeck =
@@ -245,7 +334,8 @@ private fun DesktopPlayerArtworkColumn(
         ) {
             if (hasVideoVersion) {
                 AppleMusicVersionSwitch(
-                    videoSelected = showVideo,
+                    videoSelected = playerShowsVideo,
+                    loading = playerShowsVideo && !showVideo,
                     onSelect = { video -> sharedViewModel.setPlayerShowsVideo(video) },
                 )
                 Spacer(modifier = Modifier.height(12.dp))
@@ -254,7 +344,11 @@ private fun DesktopPlayerArtworkColumn(
                 modifier =
                     Modifier
                         .size(width = frameWidth, height = frameHeight)
-                        .onGloballyPositioned { DesktopPlayerMotion.pageCover = it.boundsInWindow() }
+                        .onGloballyPositioned {
+                            DesktopPlayerMotion.pageCover = it.boundsInWindow()
+                            video.frameTop = it.positionInWindow().y
+                            video.frameBottom = video.frameTop + it.size.height
+                        }
                         .graphicsLayer { alpha = DesktopPlayerMotion.coverAlpha() },
             ) {
               Box(
@@ -263,8 +357,15 @@ private fun DesktopPlayerArtworkColumn(
                         .fillMaxSize()
                         // The deck stands in for the cover while two songs fade into each other.
                         .graphicsLayer { alpha = if (crossfadeDeck.active) 0f else 1f }
-                        // A video keeps its picture whole; the cover and a canvas melt into the page.
-                        .then(if (showVideo) Modifier.clip(RoundedCornerShape(12.dp)) else Modifier.meltEdges(COVER_MELT_FRACTION)),
+                        // A video keeps its picture whole, melting only at its rim; where the page cannot
+                        // be made from it, it is a plain card. The cover and a canvas melt deeper.
+                        .then(
+                            when {
+                                mirrors -> Modifier.meltEdges(VIDEO_MELT_FRACTION)
+                                showVideo -> Modifier.clip(RoundedCornerShape(12.dp))
+                                else -> Modifier.meltEdges(COVER_MELT_FRACTION)
+                            },
+                        ),
               ) {
                 DesktopPlayerCoverPager(
                     state = state,
@@ -272,31 +373,39 @@ private fun DesktopPlayerArtworkColumn(
                     // A video or canvas sits over the cover and would stay put while the page slid
                     // away under it; the deck stands in for the cover during a crossfade.
                     swipeEnabled = !showVideo && !showCanvas && !crossfadeDeck.active,
-                    modifier = Modifier.fillMaxSize(),
+                    // Kept composed under a video for the colours it reads, but never seen through it.
+                    modifier = Modifier.fillMaxSize().alpha(if (showVideo) 0f else 1f),
                 )
-                if (showVideo) {
-                    Box(modifier = Modifier.fillMaxSize().background(Color.Black))
-                    MediaPlayerViewWithSubtitle(
-                        playerName = MAIN_PLAYER,
-                        // fillMaxWidth, never fillMaxSize: a free height is what lets the surface's own
-                        // aspect ratio apply instead of stretching the picture.
-                        modifier = Modifier.fillMaxWidth().align(Alignment.Center),
-                        shouldShowSubtitle = false,
-                        shouldPip = false,
-                        timelineState = state.timelineState,
-                        lyricsData = state.screenData.lyricsData?.lyrics,
-                        translatedLyricsData = state.screenData.lyricsData?.translatedLyrics?.first,
-                        isInPipMode = state.isInPipMode,
-                        mainTextStyle = typo().bodyLarge,
-                        translatedTextStyle = typo().bodyMedium,
-                    )
-                    IconButton(
-                        onClick = actions.onEnterFullscreenVideo,
-                        modifier = Modifier.align(Alignment.TopEnd),
-                    ) {
-                        Icon(imageVector = SimpIcons.Fullscreen, contentDescription = "", tint = Color.White)
+                if (videoPlayer != null) {
+                    if (drawsVideo) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .then(if (mirrors) Modifier.mirroredBy(video.mirror, bottomFade = 0f) else Modifier.background(Color.Black)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            key(videoPlayer) {
+                                MediaPlayerViewWithSubtitle(
+                                    playerName = videoPlayer,
+                                    // fillMaxWidth, never fillMaxSize: a free height is what lets the
+                                    // surface's own aspect ratio apply instead of stretching the picture.
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shouldShowSubtitle = false,
+                                    shouldPip = false,
+                                    timelineState = state.timelineState,
+                                    lyricsData = state.screenData.lyricsData?.lyrics,
+                                    translatedLyricsData = state.screenData.lyricsData?.translatedLyrics?.first,
+                                    isInPipMode = state.isInPipMode,
+                                    mainTextStyle = typo().bodyLarge,
+                                    translatedTextStyle = typo().bodyMedium,
+                                    onFrame = { pixels, width, height -> video.veil = mirrorVeil(pixels, width, height) },
+                                    drawnInWindow = mirrors,
+                                )
+                            }
+                        }
                     }
-                } else if (showCanvas) {
+                } else if (canvas != null && showCanvas) {
                     var firstFrame by remember(canvas.url) { mutableStateOf(false) }
                     val canvasAlpha by animateFloatAsState(
                         targetValue = if (firstFrame) 1f else 0f,
@@ -311,6 +420,15 @@ private fun DesktopPlayerArtworkColumn(
                     )
                 }
               }
+                if (showVideo) {
+                    // Over the melted box, so the button does not fade with the picture's corner.
+                    IconButton(
+                        onClick = actions.onEnterFullscreenVideo,
+                        modifier = Modifier.align(Alignment.TopEnd),
+                    ) {
+                        Icon(imageVector = SimpIcons.Fullscreen, contentDescription = "", tint = Color.White)
+                    }
+                }
                 // Outside the melted box: its particles and tilted covers must not dissolve with the
                 // cover's edges. Drawn with the cover's fade at top and bottom, for the hand-back.
                 AppleMusicCrossfadeDeck(

@@ -59,6 +59,7 @@ import com.maxrave.simpmusic.ui.icon.Fullscreen
 import com.maxrave.simpmusic.ui.icon.FullscreenExit
 import com.maxrave.simpmusic.ui.icon.KeyboardDoubleArrowLeft
 import com.maxrave.simpmusic.ui.icon.KeyboardDoubleArrowRight
+import com.maxrave.simpmusic.ui.icon.Lyrics
 import com.maxrave.simpmusic.ui.icon.MoreVert
 import com.maxrave.simpmusic.ui.icon.Pause
 import com.maxrave.simpmusic.ui.icon.PlayArrow
@@ -72,6 +73,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.lyrics
 import simpmusic.composeapp.generated.resources.video_exit_full_screen
 import simpmusic.composeapp.generated.resources.video_fill_screen
 import simpmusic.composeapp.generated.resources.video_hide_lyrics
@@ -98,6 +100,8 @@ internal fun BoxScope.VideoTopBar(
     // Null for a song with no timed lyrics.
     lyricShown: Boolean?,
     onLyric: (Boolean) -> Unit,
+    // Null where the lyrics have no button of their own.
+    onAllLyrics: (() -> Unit)?,
     onMore: () -> Unit,
     onExit: () -> Unit,
     controls: () -> Float,
@@ -146,6 +150,7 @@ internal fun BoxScope.VideoTopBar(
                     onClick = { onLyric(!lyricShown) },
                 )
             }
+            if (onAllLyrics != null) RoundButton(SimpIcons.Lyrics, stringResource(Res.string.lyrics), onAllLyrics)
             if (fills != null) {
                 RoundButton(
                     icon = if (fills) SimpIcons.Crop169 else SimpIcons.Fullscreen,

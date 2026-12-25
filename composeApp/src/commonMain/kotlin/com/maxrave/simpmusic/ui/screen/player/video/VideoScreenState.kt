@@ -79,6 +79,11 @@ internal class VideoScreenState(
         touched()
     }
 
+    fun showControls() {
+        controlsShown = true
+        touched()
+    }
+
     fun hideControls() {
         controlsShown = false
     }

@@ -58,13 +58,14 @@ class MusicVideos(
     private val dataStoreManager: DataStoreManager,
     private val player: MusicVideoPlayer?,
 ) {
-    /** False where no second player exists yet (iPhone and Desktop). */
+    /** False where no second player exists yet (iPhone). */
     val available: Boolean = player != null
 
     private data class Song(
         val id: String,
         val title: String,
         val artist: String,
+        val durationSeconds: Int?,
         val hasPicture: Boolean,
     )
 
@@ -160,6 +161,7 @@ class MusicVideos(
             id = id,
             title = songEntity?.title ?: mediaItem.metadata.title.orEmpty(),
             artist = songEntity?.artistName?.joinToString(", ") ?: mediaItem.metadata.artist.orEmpty(),
+            durationSeconds = songEntity?.durationSeconds,
             hasPicture = mediaItem.isVideo() || LiveStreamRegistry.isLive(id),
         )
     }
@@ -177,7 +179,7 @@ class MusicVideos(
         if (!watching) return
         delay(SETTLE_MS)
         try {
-            _state.value = MusicVideoState(song.id, repository.findVideo(song.id, song.title, listOf(song.artist).filter { it.isNotBlank() }))
+            _state.value = MusicVideoState(song.id, repository.findVideo(song.id, song.title, listOf(song.artist).filter { it.isNotBlank() }, song.durationSeconds))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

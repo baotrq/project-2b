@@ -3,11 +3,15 @@ package com.maxrave.simpmusic.expect.ui
 import androidx.compose.runtime.Composable
 
 /**
- * Makes the window a video screen while composed: no system bars, and held sideways while [sideways]
- * (upright otherwise). Android only; elsewhere the window is the user's to size.
+ * Makes the window a video screen while composed: on Android no system bars, and held sideways while
+ * [sideways] (upright otherwise); on Desktop the window goes full screen, as F11 does, and comes back as
+ * it was. [onLeave] is called when the user asks Desktop to leave (Esc, F11).
  */
 @Composable
-expect fun VideoWindow(sideways: Boolean)
+expect fun VideoWindow(
+    sideways: Boolean,
+    onLeave: () -> Unit = {},
+)
 
 /**
  * Tells when the phone itself is turned: [onSideways] when it goes from upright to lying on its side,

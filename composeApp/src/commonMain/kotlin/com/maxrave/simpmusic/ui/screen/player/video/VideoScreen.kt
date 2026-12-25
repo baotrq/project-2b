@@ -34,7 +34,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.IntOffset
@@ -54,6 +57,7 @@ import com.maxrave.simpmusic.extension.rememberIsInPipMode
 import com.maxrave.simpmusic.ui.component.AddLyricsSheet
 import com.maxrave.simpmusic.ui.component.FindLyricsSheet
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
+import com.maxrave.simpmusic.ui.theme.LocalDesktopShell
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
@@ -68,6 +72,7 @@ import com.maxrave.common.Config.MUSIC_VIDEO_PLAYER
 
 private const val CONTROLS_FADE_MS = 260
 private const val CONTROLS_HIDE_MS = 3_500L
+private const val MOUSE_TOUCH_EVERY_MS = 500L
 private const val FIT_MS = 520
 
 // Filling the screen may cut this much of the picture away; a video that would lose more stays whole.
@@ -106,6 +111,10 @@ internal fun VideoScreen(
     val whole by sharedViewModel.fullscreenVideoWhole.collectAsStateWithLifecycle()
     val isInPip = rememberIsInPipMode()
     val phone = isPhoneScreen()
+    // A DeX or other wide window is never turned. Settled on the way in: turning a tablet would widen
+    // its window into the wide layout and turn it straight back.
+    val wide = LocalDesktopShell.current
+    val keepWindow = rememberSaveable { wide }
 
     // A song's music video plays beside it on a player of its own; a video plays on the main one.
     WatchMusicVideo(sharedViewModel.musicVideos)
@@ -120,7 +129,9 @@ internal fun VideoScreen(
     // Leaving stands the window up, brings the player back over the video, and only then goes away
     // under it: the page this was opened from would show in between otherwise.
     var leaving by remember { mutableStateOf(false) }
-    if (!leaving) VideoWindow(sideways = ratio >= 1f)
+    var paneToClose by remember { mutableStateOf<(() -> Boolean)?>(null) }
+    val back = { if (paneToClose?.invoke() != true) leaving = true }
+    if (!leaving) VideoWindow(sideways = ratio >= 1f && !keepWindow, onLeave = back)
     WatchPhoneTilt(enabled = ratio >= 1f && !leaving, onUpright = { leaving = true })
 
     val latestHideNavBar by rememberUpdatedState(hideNavBar)
@@ -136,6 +147,7 @@ internal fun VideoScreen(
 
     val scope = rememberCoroutineScope()
     val state = remember(scope) { VideoScreenState(scope) }
+    LaunchedEffect(state) { paneToClose = { state.paneOpen.also { if (it) state.closePane() } } }
     var lyricShown by rememberSaveable { mutableStateOf(true) }
     var showMore by rememberSaveable { mutableStateOf(false) }
     // The song Add lyrics was opened for, as its id, title and artist; see NowPlayingScreen.
@@ -151,7 +163,7 @@ internal fun VideoScreen(
             state.hideControls()
         }
     }
-    PlatformBackHandler(enabled = !leaving) { if (state.paneOpen) state.closePane() else leaving = true }
+    PlatformBackHandler(enabled = !leaving) { back() }
 
     // The id the player knows it by: a video's media id carries a prefix, and with it the bars the
     // player had already found would be looked for all over again here.
@@ -202,7 +214,7 @@ internal fun VideoScreen(
                     if (isInPip || leaving) {
                         Modifier
                     } else {
-                        Modifier.videoGestures(
+                        Modifier.mouseControls(state, frame).videoGestures(
                             state = state,
                             frame = frame,
                             onExit = { leaving = true },
@@ -299,6 +311,8 @@ internal fun VideoScreen(
                         onFill = { fills -> pressed { sharedViewModel.setFullscreenVideoWhole(!fills) }() },
                         lyricShown = lyricShown.takeIf { timedLyrics != null },
                         onLyric = { shown -> pressed { lyricShown = shown }() },
+                        // A phone swipes them up; a mouse has nothing to swipe with.
+                        onAllLyrics = if (!phone && screen.lyricsData != null) pressed { state.openPane() } else null,
                         onMore = pressed { showMore = true },
                         onExit = pressed { leaving = true },
                         controls = controls,
@@ -376,6 +390,31 @@ private fun BoxScope.VideoLoading(sharedViewModel: SharedViewModel) {
         )
     }
 }
+
+// A mouse has no tap to spare: moving it brings the controls up, and they hide again by themselves.
+private fun Modifier.mouseControls(
+    state: VideoScreenState,
+    frame: VideoFrame,
+): Modifier =
+    pointerInput(state, frame) {
+        awaitPointerEventScope {
+            var last = Offset.Unspecified
+            var lastShown = 0L
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull() ?: continue
+                if (change.type != PointerType.Mouse || event.type != PointerEventType.Move || change.position == last) continue
+                last = change.position
+                // Over the open lyrics the mouse is reading them.
+                if (state.paneOpen && change.position.x >= size.width - frame.paneWidth.toPx()) continue
+                // Every touch recomposes the screen, so a moving mouse only counts now and then.
+                if (!state.controlsShown || change.uptimeMillis - lastShown >= MOUSE_TOUCH_EVERY_MS) {
+                    lastShown = change.uptimeMillis
+                    state.showControls()
+                }
+            }
+        }
+    }
 
 private enum class VideoDrag { NONE, UNDECIDED, PANE, EXIT }
 

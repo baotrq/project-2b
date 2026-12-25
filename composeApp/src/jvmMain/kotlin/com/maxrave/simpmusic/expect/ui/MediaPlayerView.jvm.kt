@@ -27,7 +27,7 @@ actual fun MediaPlayerView(
 }
 
 @Composable
-actual fun rememberVideoAspectRatio(playerName: String): Float? = rememberVideoAspectRatioJvm()
+actual fun rememberVideoAspectRatio(playerName: String): Float? = rememberVideoAspectRatioJvm(playerName)
 
 @Composable
 actual fun MediaPlayerViewWithSubtitle(
@@ -56,5 +56,7 @@ actual fun MediaPlayerViewWithSubtitle(
         translatedLyricsData = translatedLyricsData,
         mainTextStyle = typo().bodyLarge,
         translatedTextStyle = typo().bodyMedium,
+        cropToFill = cropToFill,
+        onFrame = onFrame,
     )
 }

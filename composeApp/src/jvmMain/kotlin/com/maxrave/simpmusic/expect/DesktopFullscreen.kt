@@ -23,6 +23,9 @@ object DesktopFullscreen {
     // again from [restoreMaximized] once the window is out.
     private var reMaximize = false
 
+    /** Set by a screen that is full screen on its own account: Esc is its to answer. */
+    var onEscape: (() -> Unit)? = null
+
     val isFullscreen: Boolean
         get() = windowsFullscreen?.isFullscreen == true || windowState?.placement == WindowPlacement.Fullscreen
 

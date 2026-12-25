@@ -712,6 +712,9 @@ class SharedViewModel(
                             // still holds the outgoing one until its row loads; that length is not its own.
                             if (nowPlaying.mediaItem.mediaId != mediaPlayerHandler.nowPlayingState.value.mediaItem.mediaId) return@collectLatest
                             val song = nowPlaying.songEntity
+                            // On a skip the new item can come with the old song's row for a moment, and asking
+                            // for that song's lyrics would cancel the new song's.
+                            if (song != null && song.videoId != nowPlaying.mediaItem.mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO)) return@collectLatest
                             if (timeline.total > 0 && song != null) {
                                 // The row's own length first: it holds through the track, while the
                                 // timeline reports a placeholder, then the player's exact length.
