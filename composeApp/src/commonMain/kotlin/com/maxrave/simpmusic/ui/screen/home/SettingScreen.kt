@@ -580,6 +580,7 @@ import com.maxrave.simpmusic.ui.component.LyricsSourcesSheet
 import com.maxrave.simpmusic.ui.component.LiquidGlassLook
 import com.maxrave.simpmusic.ui.component.summary
 import com.maxrave.simpmusic.ui.navigation.destination.home.MediaQualityDestination
+import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
 import com.maxrave.simpmusic.ui.theme.TextSize
 import com.maxrave.simpmusic.viewModel.BlockedContentViewModel
 import com.maxrave.simpmusic.viewModel.LyricsSourcesViewModel
@@ -3449,7 +3450,12 @@ fun SettingScreen(
                     largeTitle = true,
                 )
                 searchField()
-                SettingHome(selected = page?.parent ?: page, showDonate = !personalToolsShown, onOpen = openFromSearch)
+                SettingHome(
+                    selected = page?.parent ?: page,
+                    showDonate = !personalToolsShown,
+                    onOpen = openFromSearch,
+                    onOpenNotifications = { navController.navigate(NotificationDestination) },
+                )
             }
             AnimatedContent(
                 targetState = page,
@@ -3516,7 +3522,12 @@ fun SettingScreen(
                     if (searching) {
                         searchResults()
                     } else {
-                        SettingHome(selected = null, showDonate = !personalToolsShown, onOpen = { openPage = it.name })
+                        SettingHome(
+                            selected = null,
+                            showDonate = !personalToolsShown,
+                            onOpen = { openPage = it.name },
+                            onOpenNotifications = { navController.navigate(NotificationDestination) },
+                        )
                     }
                 } else {
                     pageContent(shown)

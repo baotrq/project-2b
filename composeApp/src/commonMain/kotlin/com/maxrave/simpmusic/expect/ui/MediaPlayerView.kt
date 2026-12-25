@@ -32,6 +32,9 @@ expect fun MediaPlayerViewWithSubtitle(
     translatedLyricsData: Lyrics? = null,
     mainTextStyle: TextStyle,
     translatedTextStyle: TextStyle,
+    // Fills the frame with the middle of the video, cutting the rest. Android only so far: the others
+    // still show the whole video, so only ask for it there.
+    cropToFill: Boolean = false,
 )
 
 /**

@@ -48,6 +48,8 @@ fun AppNavigationGraph(
     innerPadding: PaddingValues,
     navController: NavHostController,
     startDestination: Any = HomeDestination,
+    // True where the side rail or sidebar lists Analytics; the phone bottom bar does not.
+    analyticsIsTab: Boolean = false,
     hideNavBar: () -> Unit = { },
     showNavBar: (shouldShowNowPlayingSheet: Boolean) -> Unit = { },
     showNowPlayingSheet: () -> Unit = {},
@@ -60,25 +62,25 @@ fun AppNavigationGraph(
         // (by tab order); elsewhere opening a page brings it in from the right and going back
         // takes it out to the right. Everything used to slide in from the left, both ways.
         enterTransition = {
-            fadeIn(initialAlpha = SLIDE_FADE) + slideInHorizontally { it * slideDirection(pop = false) }
+            fadeIn(initialAlpha = SLIDE_FADE) + slideInHorizontally { it * slideDirection(pop = false, analyticsIsTab) }
         },
         exitTransition = {
-            fadeOut(targetAlpha = SLIDE_FADE) + slideOutHorizontally { -it * slideDirection(pop = false) }
+            fadeOut(targetAlpha = SLIDE_FADE) + slideOutHorizontally { -it * slideDirection(pop = false, analyticsIsTab) }
         },
         popEnterTransition = {
-            fadeIn(initialAlpha = SLIDE_FADE) + slideInHorizontally { it * slideDirection(pop = true) }
+            fadeIn(initialAlpha = SLIDE_FADE) + slideInHorizontally { it * slideDirection(pop = true, analyticsIsTab) }
         },
         popExitTransition = {
-            fadeOut(targetAlpha = SLIDE_FADE) + slideOutHorizontally { -it * slideDirection(pop = true) }
+            fadeOut(targetAlpha = SLIDE_FADE) + slideOutHorizontally { -it * slideDirection(pop = true, analyticsIsTab) }
         },
         // The back gesture has its own pair since navigation 2.10, which shrinks the page into the
         // middle unless it is told otherwise. Until 2.9 it simply played the pop pair above, springs
         // and all, so these are the same two, word for word. Change them together.
         predictivePopEnterTransition = { _ ->
-            fadeIn(initialAlpha = SLIDE_FADE) + slideInHorizontally { it * slideDirection(pop = true) }
+            fadeIn(initialAlpha = SLIDE_FADE) + slideInHorizontally { it * slideDirection(pop = true, analyticsIsTab) }
         },
         predictivePopExitTransition = { _ ->
-            fadeOut(targetAlpha = SLIDE_FADE) + slideOutHorizontally { -it * slideDirection(pop = true) }
+            fadeOut(targetAlpha = SLIDE_FADE) + slideOutHorizontally { -it * slideDirection(pop = true, analyticsIsTab) }
         },
     ) {
         // Bottom bar destinations
@@ -180,20 +182,23 @@ fun AppNavigationGraph(
 private const val SLIDE_FADE = 0.5f
 
 // Position of a destination in the tab bar, or null for a page that is not a tab.
-private fun NavDestination.tabIndex(): Int? =
+private fun NavDestination.tabIndex(analyticsIsTab: Boolean): Int? =
     when {
         hasRoute(HomeDestination::class) -> 0
         hasRoute(MixForYouDestination::class) -> 1
-        hasRoute(AnalyticsDestination::class) -> 2
+        analyticsIsTab && hasRoute(AnalyticsDestination::class) -> 2
         hasRoute(LibraryDestination::class) -> 3
         hasRoute(SearchDestination::class) -> 4
         else -> null
     }
 
 // 1 when the incoming page arrives from the right, -1 from the left.
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideDirection(pop: Boolean): Int {
-    val from = initialState.destination.tabIndex()
-    val to = targetState.destination.tabIndex()
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideDirection(
+    pop: Boolean,
+    analyticsIsTab: Boolean,
+): Int {
+    val from = initialState.destination.tabIndex(analyticsIsTab)
+    val to = targetState.destination.tabIndex(analyticsIsTab)
     if (from != null && to != null && from != to) return if (to > from) 1 else -1
     return if (pop) -1 else 1
 }

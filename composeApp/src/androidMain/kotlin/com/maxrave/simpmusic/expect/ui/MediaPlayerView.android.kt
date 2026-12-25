@@ -50,6 +50,7 @@ actual fun MediaPlayerViewWithSubtitle(
     translatedLyricsData: Lyrics?,
     mainTextStyle: TextStyle,
     translatedTextStyle: TextStyle,
+    cropToFill: Boolean,
 ) {
     MediaPlayerViewWithSubtitle(
         playerName = playerName,
@@ -65,5 +66,6 @@ actual fun MediaPlayerViewWithSubtitle(
         isInPipMode = isInPipMode,
         mainTextStyle = typo().bodyLarge,
         translatedTextStyle = typo().bodyMedium,
+        cropToFill = cropToFill,
     )
 }

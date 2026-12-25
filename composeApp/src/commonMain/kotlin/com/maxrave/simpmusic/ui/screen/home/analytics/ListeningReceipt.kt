@@ -50,6 +50,8 @@ import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.poppinsFontFamily
 import com.maxrave.simpmusic.viewModel.AnalyticsUiState
+import com.maxrave.simpmusic.viewModel.StatsPeriod
+import kotlin.math.roundToInt
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.imageResource
@@ -72,7 +74,6 @@ import simpmusic.composeapp.generated.resources.receipt_share_title
 import simpmusic.composeapp.generated.resources.receipt_thanks
 import simpmusic.composeapp.generated.resources.receipt_total
 import simpmusic.composeapp.generated.resources.space_mono_regular
-import kotlin.math.roundToInt
 
 /** One printed row: how many times it was played, what it was, and how long it runs. */
 internal data class ReceiptLine(
@@ -172,16 +173,13 @@ private fun listeningReceipt(
     accountName: String?,
 ): ListeningReceipt {
     val top = uiState.topTracks.data.orEmpty().take(RECEIPT_LINES)
-    val start = uiState.periodStart
-    val end = uiState.periodEnd
-    // At the present the range's own name says it. Once the navigator has stepped back, "Last 30
-    // days" would name the wrong thirty, so the receipt prints the span the navigator shows.
-    // A custom range has no name of its own, so it always prints its dates.
+    // The month or year the ruler has picked.
+    val selected = uiState.period
     val period =
-        if (start != null && end != null && (uiState.customRange != null || uiState.periodOffset != 0)) {
-            formatPeriodSpan(start, end)
-        } else {
-            stringResource(uiState.dayRange.labelRes())
+        when {
+            selected == null -> ""
+            selected.kind == StatsPeriod.Kind.YEAR -> "${selected.year}"
+            else -> "${monthFullName(selected.start.month)} ${selected.year}"
         }
     val printedOn = remember { now().date }
     return ListeningReceipt(

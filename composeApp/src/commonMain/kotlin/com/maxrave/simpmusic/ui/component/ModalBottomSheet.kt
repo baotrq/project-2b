@@ -2169,15 +2169,15 @@ fun SheetSurface(
 }
 
 /**
- * The song menu lists a dozen rows and filled a small iPhone to the status bar, which left nowhere to
- * start a swipe down. It stops at this share of the window there and its rows scroll. A window too
- * short to give the rows room (a phone on its side) is left alone, as is every other platform.
+ * The song menu lists a dozen rows and filled a phone to the status bar, which left nowhere to start
+ * a swipe down. It stops at this share of the window and its rows scroll. A window too short to give
+ * the rows room (a phone on its side) is left alone, as is Desktop.
  */
 @Composable
 private fun menuSheetMaxHeight(): Dp {
     val windowPx = LocalAppWindowHeight.current.takeIf { it > 0 } ?: LocalWindowInfo.current.containerSize.height
     val window = with(LocalDensity.current) { windowPx.toDp() }
-    return if (getPlatform() == Platform.iOS && window >= 600.dp) window * MENU_SHEET_SHARE else Dp.Unspecified
+    return if (getPlatform() != Platform.Desktop && window >= 600.dp) window * MENU_SHEET_SHARE else Dp.Unspecified
 }
 
 private const val MENU_SHEET_SHARE = 0.7f

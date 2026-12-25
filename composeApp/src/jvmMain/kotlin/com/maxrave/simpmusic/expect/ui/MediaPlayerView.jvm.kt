@@ -41,6 +41,7 @@ actual fun MediaPlayerViewWithSubtitle(
     translatedLyricsData: Lyrics?,
     mainTextStyle: TextStyle,
     translatedTextStyle: TextStyle,
+    cropToFill: Boolean,
 ) {
     MediaPlayerViewWithSubtitleJvm(
         playerName = playerName,

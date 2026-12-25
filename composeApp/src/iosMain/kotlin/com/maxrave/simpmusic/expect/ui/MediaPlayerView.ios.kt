@@ -107,7 +107,7 @@ actual fun rememberVideoAspectRatio(playerName: String): Float? {
 actual fun MediaPlayerViewWithSubtitle(modifier: Modifier, playerName: String, shouldPip: Boolean,
     shouldShowSubtitle: Boolean, shouldScaleDownSubtitle: Boolean, isInPipMode: Boolean,
     timelineState: TimeLine, lyricsData: Lyrics?, translatedLyricsData: Lyrics?,
-    mainTextStyle: TextStyle, translatedTextStyle: TextStyle) {
+    mainTextStyle: TextStyle, translatedTextStyle: TextStyle, cropToFill: Boolean) {
     // Follows the deck a crossfade hands over to.
     val player by koinInject<AvPlayerAdapter>().currentPlayer.collectAsState()
     val offset by koinInject<DataStoreManager>().lyricsOffsetMs.collectAsState(0)

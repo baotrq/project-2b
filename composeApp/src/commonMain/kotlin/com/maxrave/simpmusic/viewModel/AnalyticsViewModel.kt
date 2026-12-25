@@ -10,7 +10,6 @@ import com.maxrave.domain.data.entities.analytics.query.TopPlayedArtist
 import com.maxrave.domain.data.entities.analytics.query.TopPlayedTracks
 import com.maxrave.domain.data.model.analytics.AnalyticsPeriodStats
 import com.maxrave.domain.data.model.analytics.ListeningYear
-import kotlinx.datetime.daysUntil
 import com.maxrave.domain.data.model.analytics.GenreStats
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.repository.AlbumRepository
@@ -32,16 +31,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.atTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.minus
-import kotlinx.datetime.number
-import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
 
 class AnalyticsViewModel(
     private val analyticsRepository: AnalyticsRepository,
@@ -72,11 +64,7 @@ class AnalyticsViewModel(
     private var topArtistsJob: Job? = null
     private var topAlbumsJob: Job? = null
     private var listeningYearJob: Job? = null
-
-    // A custom range can span years, so an older load can land after a newer one; each of these
-    // cancels its predecessor the way the top-list jobs above do.
     private var periodStatsJob: Job? = null
-    private var lineChartJob: Job? = null
 
     // Set by [showRange]. A view model opened for one fixed range must not have its lists replaced
     // by the navigator's own "latest period" load, which [init] starts asynchronously and which can
@@ -84,79 +72,59 @@ class AnalyticsViewModel(
     private var rangePinned = false
 
     init {
-        getScrobblesCount()
-        getArtistCount()
-        getTotalListenTime()
         getRecentlyRecord()
         viewModelScope.launch {
-            val saved = dataStoreManager.getString(ANALYTICS_DAY_RANGE_KEY).firstOrNull()
-            val dayRange = saved?.let {
-                runCatching { AnalyticsUiState.DayRange.valueOf(it) }.getOrNull()
-            } ?: AnalyticsUiState.DayRange.LAST_7_DAYS
-            _analyticsUIState.update { it.copy(dayRange = dayRange) }
+            val saved = dataStoreManager.getString(ANALYTICS_PERIOD_KIND_KEY).firstOrNull()
+            val kind = StatsPeriod.Kind.entries.firstOrNull { it.name == saved } ?: StatsPeriod.Kind.MONTH
+            val today = now().date
+            val first = analyticsRepository.getFirstPlaybackTime()?.date ?: today
+            _analyticsUIState.update { it.copy(period = StatsPeriod.of(kind, today), firstPlay = first) }
             loadPeriod()
         }
     }
 
     companion object {
-        private const val ANALYTICS_DAY_RANGE_KEY = "analytics_day_range"
+        private const val ANALYTICS_PERIOD_KIND_KEY = "analytics_period_kind"
         private const val GENRE_REFRESH_EVERY = 5
     }
 
-    /**
-     * The span the screen is showing, as [start, end].
-     *
-     * [offset] counts periods BACKWARDS from now: 0 is the current one, 1 the one before it. The
-     * whole navigator and every delta on the screen are this one function called twice — the range
-     * queries underneath already existed and were only ever used for "this year".
-     *
-     * Ends are inclusive-by-day: `end` is the last moment of its day, so a play at 23:59 belongs to
-     * the period it happened in rather than to the next one.
-     */
-    private fun rangeFor(
-        dayRange: AnalyticsUiState.DayRange,
-        offset: Int,
-        custom: AnalyticsUiState.CustomRange? = null,
-    ): Pair<LocalDateTime, LocalDateTime> {
-        val today = now().date
-        if (custom != null) {
-            // Steps by the custom span's own length. The end is the last millisecond of its day:
-            // timestamps are stored to the millisecond, so 23:59:59 would drop a play at 23:59:59.5.
-            val length = custom.lengthInDays
-            val end = custom.end.minus(DatePeriod(days = offset * length))
-            val start = end.minus(DatePeriod(days = length - 1))
-            return start.atTime(0, 0) to end.endOfDayInclusive()
-        }
-        return if (dayRange == AnalyticsUiState.DayRange.THIS_YEAR) {
-            val year = today.year - offset
-            val start = LocalDate(year, 1, 1)
-            // The current year stops at today; an earlier one runs to its own 31 December.
-            val end = if (offset == 0) today else LocalDate(year, 12, 31)
-            start.atTime(0, 0) to end.atTime(23, 59, 59)
-        } else {
-            val length = dayRange.lengthInDays
-            val end = today.minus(DatePeriod(days = offset * length))
-            val start = end.minus(DatePeriod(days = length - 1))
-            start.atTime(0, 0) to end.atTime(23, 59, 59)
-        }
-    }
-
     private fun loadPeriod() {
-        val state = _analyticsUIState.value
-        val (start, end) = rangeFor(state.dayRange, state.periodOffset, state.customRange)
-        // Pinned means the span was chosen by whoever opened this screen; the navigator's own
-        // latest period must not replace it, neither the lists nor the dates that describe them.
+        val period = _analyticsUIState.value.period ?: return
+        // The running month or year stops at today.
+        val last = minOf(period.end, now().date)
+        val start = period.start.atTime(0, 0)
+        val end = last.endOfDayInclusive()
+        // Pinned means the span was chosen by whoever opened this screen; the ruler's own period
+        // must not replace it, neither the lists nor the dates that describe them.
         if (!rangePinned) {
-            _analyticsUIState.update {
-                it.copy(periodStart = start.date, periodEnd = end.date)
-            }
+            _analyticsUIState.update { it.copy(periodStart = period.start, periodEnd = last) }
             getTopTracks(start, end)
             getTopArtists(start, end)
             getTopAlbums(start, end)
         }
-        getScrobblesLineChart(state.dayRange, end.date, state.customRange?.let { start.date to end.date })
-        getPeriodStats(state.dayRange, state.periodOffset, state.customRange)
-        getListeningYear(end.date.year)
+        getPeriodStats(period)
+        getListeningYear(period.year)
+    }
+
+    /** The month or year the ruler has landed on. */
+    fun selectPeriod(period: StatsPeriod) {
+        if (period == _analyticsUIState.value.period) return
+        _analyticsUIState.update { it.copy(period = period) }
+        loadPeriod()
+    }
+
+    /** Switches the ruler between months and years, staying in the year on screen. */
+    fun setPeriodKind(kind: StatsPeriod.Kind) {
+        val state = _analyticsUIState.value
+        val period = state.period ?: return
+        if (period.kind == kind) return
+        val today = now().date
+        // A year opens on its latest month that has been: this one, or December for an earlier year.
+        val day = minOf(if (kind == StatsPeriod.Kind.MONTH) period.end else period.start, today)
+        selectPeriod(StatsPeriod.of(kind, day))
+        viewModelScope.launch {
+            dataStoreManager.putString(ANALYTICS_PERIOD_KIND_KEY, kind.name)
+        }
     }
 
     /** Loaded once per year: stepping between weeks of the same year keeps the calendar as it is. */
@@ -171,28 +139,29 @@ class AnalyticsViewModel(
     }
 
     /**
-     * This period and the one before it, fetched as a matched pair.
-     *
-     * The previous one is what turns every number on the screen from a quantity into a change. It
-     * is deliberately not shown when it is empty: a first-week user comparing against zero would
-     * see the same "+∞%" against every single figure.
+     * This period and the one before it, fetched as a matched pair, then the songs the repeat and
+     * new-finds cards name. The previous one is left out when empty: comparing with nothing says
+     * nothing.
      */
-    private fun getPeriodStats(
-        dayRange: AnalyticsUiState.DayRange,
-        offset: Int,
-        custom: AnalyticsUiState.CustomRange?,
-    ) {
+    private fun getPeriodStats(period: StatsPeriod) {
         periodStatsJob?.cancel()
         periodStatsJob = viewModelScope.launch {
             _analyticsUIState.update { it.copy(stats = LocalResource.Loading()) }
-            val (start, end) = rangeFor(dayRange, offset, custom)
-            val (prevStart, prevEnd) = rangeFor(dayRange, offset + 1, custom)
-            val current = analyticsRepository.getPeriodStats(start, end)
-            val previous = analyticsRepository.getPeriodStats(prevStart, prevEnd)
+            val today = now().date
+            val (beforeStart, beforeEnd) = period.comparisonRange(today)
+            val current = analyticsRepository.getPeriodStats(period.start.atTime(0, 0), minOf(period.end, today).endOfDayInclusive())
+            val previous = analyticsRepository.getPeriodStats(beforeStart.atTime(0, 0), beforeEnd.endOfDayInclusive())
+            val songs =
+                (listOfNotNull(current.repeatDay?.videoId) + current.newTracks.map { it.videoId })
+                    .distinct()
+                    .mapNotNull { songRepository.getSongById(it).lastOrNull() }
+                    .associateBy { it.videoId }
             _analyticsUIState.update {
                 it.copy(
                     stats = LocalResource.Success(current),
                     previousStats = previous.takeIf { p -> !p.isEmpty },
+                    previousIsPartial = today in period,
+                    periodSongs = songs,
                 )
             }
         }
@@ -219,65 +188,6 @@ class AnalyticsViewModel(
         getTopTracks(startTime, endTime)
         getTopArtists(startTime, endTime)
         getTopAlbums(startTime, endTime)
-    }
-
-    /** Step the window back ([delta] = -1) or forward ([delta] = +1). Never past the present. */
-    fun stepPeriod(delta: Int) {
-        val next = (_analyticsUIState.value.periodOffset - delta).coerceAtLeast(0)
-        if (next == _analyticsUIState.value.periodOffset) return
-        _analyticsUIState.update { it.copy(periodOffset = next) }
-        loadPeriod()
-    }
-
-    private fun getScrobblesCount() {
-        viewModelScope.launch {
-            _analyticsUIState.update {
-                it.copy(
-                    scrobblesCount = LocalResource.Loading(),
-                )
-            }
-            analyticsRepository.getTotalPlaybackEventCount().collect { count ->
-                _analyticsUIState.update {
-                    it.copy(
-                        scrobblesCount = LocalResource.Success(count),
-                    )
-                }
-            }
-        }
-    }
-
-    private fun getArtistCount() {
-        viewModelScope.launch {
-            _analyticsUIState.update {
-                it.copy(
-                    artistCount = LocalResource.Loading(),
-                )
-            }
-            analyticsRepository.getTotalEventArtistCount().collect { count ->
-                _analyticsUIState.update {
-                    it.copy(
-                        artistCount = LocalResource.Success(count),
-                    )
-                }
-            }
-        }
-    }
-
-    private fun getTotalListenTime() {
-        viewModelScope.launch {
-            _analyticsUIState.update {
-                it.copy(
-                    totalListenTimeInSeconds = LocalResource.Loading(),
-                )
-            }
-            analyticsRepository.getTotalListeningTimeInSeconds().collect { total ->
-                _analyticsUIState.update {
-                    it.copy(
-                        totalListenTimeInSeconds = LocalResource.Success(total),
-                    )
-                }
-            }
-        }
     }
 
     private fun getTopTracks(
@@ -391,171 +301,6 @@ class AnalyticsViewModel(
         }
     }
 
-    private fun getScrobblesLineChart(
-        dayRange: AnalyticsUiState.DayRange,
-        endDate: LocalDate,
-        custom: Pair<LocalDate, LocalDate>?,
-    ) {
-        lineChartJob?.cancel()
-        lineChartJob = viewModelScope.launch {
-            _analyticsUIState.update {
-                it.copy(
-                    scrobblesLineChart = LocalResource.Loading(),
-                )
-            }
-            if (custom != null) {
-                // Counted with each bucket's own inclusive bounds, the same as rangeFor's custom
-                // branch; the presets below keep their existing counting.
-                val data =
-                    customChartBuckets(custom.first, custom.second).map { bucket ->
-                        val (from, to) = bucket.inclusiveDays()
-                        val count =
-                            analyticsRepository
-                                .getPlaybackEventCountInRange(
-                                    startTimestamp = from.atTime(0, 0),
-                                    endTimestamp = to.endOfDayInclusive(),
-                                ).lastOrNull() ?: 0L
-                        bucket to count
-                    }
-                _analyticsUIState.update { it.copy(scrobblesLineChart = LocalResource.Success(data)) }
-                return@launch
-            }
-            val chartTypes =
-                when (dayRange) {
-                    AnalyticsUiState.DayRange.LAST_7_DAYS -> {
-                        (0 until 7).map {
-                            AnalyticsUiState.ChartType.Day(
-                                day = endDate.minus(DatePeriod(days = it)),
-                            )
-                        }
-                    }
-
-                    AnalyticsUiState.DayRange.LAST_30_DAYS -> {
-                        // Newest week first, matching how the day buckets above are ordered.
-                        (0 until 4).map { week ->
-                            AnalyticsUiState.ChartType.Week(
-                                start = endDate.minus(DatePeriod(days = week * 7 + 6)),
-                                end = endDate.minus(DatePeriod(days = week * 7)),
-                            )
-                        }
-                    }
-
-                    AnalyticsUiState.DayRange.LAST_90_DAYS -> {
-                        (0 until 3).map {
-                            AnalyticsUiState.ChartType.Month(
-                                month = endDate.minus(DatePeriod(months = it)).month,
-                                year = endDate.minus(DatePeriod(months = it)).year,
-                            )
-                        }
-                    }
-
-                    AnalyticsUiState.DayRange.THIS_YEAR -> {
-                        val currentMonth = endDate.month
-                        (1..currentMonth.number).map {
-                            AnalyticsUiState.ChartType.Month(
-                                month = kotlinx.datetime.Month(it),
-                                year = endDate.year,
-                            )
-                        }
-                    }
-                }
-            val currentTimeZone = TimeZone.currentSystemDefault()
-            val data =
-                chartTypes.map {
-                    when (it) {
-                        is AnalyticsUiState.ChartType.Day -> {
-                            val startTimestamp = it.day.atStartOfDayIn(currentTimeZone).toLocalDateTime(currentTimeZone)
-                            val endTimestamp =
-                                it.day
-                                    .plus(DatePeriod(days = 1))
-                                    .atStartOfDayIn(currentTimeZone)
-                                    .toLocalDateTime(currentTimeZone)
-                            val count =
-                                analyticsRepository
-                                    .getPlaybackEventCountInRange(
-                                        startTimestamp = startTimestamp,
-                                        endTimestamp = endTimestamp,
-                                    ).lastOrNull() ?: 0L
-                            Pair(it, count)
-                        }
-
-                        is AnalyticsUiState.ChartType.Week -> {
-                            val startTimestamp =
-                                it.start.atStartOfDayIn(currentTimeZone).toLocalDateTime(currentTimeZone)
-                            // `end` is inclusive, so the range runs to the start of the day after it.
-                            val endTimestamp =
-                                it.end
-                                    .plus(DatePeriod(days = 1))
-                                    .atStartOfDayIn(currentTimeZone)
-                                    .toLocalDateTime(currentTimeZone)
-                            val count =
-                                analyticsRepository
-                                    .getPlaybackEventCountInRange(
-                                        startTimestamp = startTimestamp,
-                                        endTimestamp = endTimestamp,
-                                    ).lastOrNull() ?: 0L
-                            Pair(it, count)
-                        }
-
-                        is AnalyticsUiState.ChartType.Month -> {
-                            val startTimestamp =
-                                LocalDate(
-                                    year = it.year,
-                                    month = it.month.number,
-                                    day = 1,
-                                ).atStartOfDayIn(currentTimeZone).toLocalDateTime(currentTimeZone)
-                            val endTimestamp =
-                                if (it.month == kotlinx.datetime.Month.DECEMBER) {
-                                    LocalDate(
-                                        year = it.year + 1,
-                                        month = 1,
-                                        day = 1,
-                                    ).atStartOfDayIn(currentTimeZone).toLocalDateTime(currentTimeZone)
-                                } else {
-                                    LocalDate(
-                                        year = it.year,
-                                        month = it.month.number + 1,
-                                        day = 1,
-                                    ).atStartOfDayIn(currentTimeZone).toLocalDateTime(currentTimeZone)
-                                }
-                            val count =
-                                analyticsRepository
-                                    .getPlaybackEventCountInRange(
-                                        startTimestamp = startTimestamp,
-                                        endTimestamp = endTimestamp,
-                                    ).lastOrNull() ?: 0L
-                            Pair(it, count)
-                        }
-                    }
-                }
-            log("Scrobbles line chart data: $data")
-            _analyticsUIState.update {
-                it.copy(
-                    scrobblesLineChart = LocalResource.Success(data),
-                )
-            }
-        }
-    }
-
-    /**
-     * Shows [start]..[end] (both inclusive). Lives with this view model only: kept across tab
-     * switches, gone after Back or a restart, when the saved preset comes back. Never written to
-     * DataStore.
-     */
-    fun setCustomRange(
-        start: LocalDate,
-        end: LocalDate,
-    ) {
-        val (from, to) = if (start <= end) start to end else end to start
-        _analyticsUIState.update {
-            it.copy(
-                customRange = AnalyticsUiState.CustomRange(from, to),
-                periodOffset = 0,
-            )
-        }
-        loadPeriod()
-    }
-
     /**
      * The genres of the period on screen, then the lookup of at most 50 of its songs that were
      * never asked. Called only by the Analytics screen, inside its own LaunchedEffect: the lists in
@@ -566,9 +311,8 @@ class AnalyticsViewModel(
         start: LocalDate,
         end: LocalDate,
     ) {
-        val state = _analyticsUIState.value
         val startTime = start.atTime(0, 0)
-        val endTime = if (state.customRange != null) end.endOfDayInclusive() else end.atTime(23, 59, 59)
+        val endTime = end.endOfDayInclusive()
         // The previous period's genres must not stay beside this period's numbers, as the other
         // sections go back to loading too.
         _analyticsUIState.update { it.copy(genres = LocalResource.Loading(), genreLookupRemaining = 0) }
@@ -588,93 +332,39 @@ class AnalyticsViewModel(
         _analyticsUIState.update { it.copy(genreLookupRemaining = 0) }
     }
 
-    fun setDayRange(dayRange: AnalyticsUiState.DayRange) {
-        // A different range length makes the old offset meaningless — three periods back at
-        // 7 days is not three periods back at 90 — so switching always returns to the present.
-        _analyticsUIState.update {
-            it.copy(
-                dayRange = dayRange,
-                customRange = null,
-                periodOffset = 0,
-            )
-        }
-        loadPeriod()
-        viewModelScope.launch {
-            dataStoreManager.putString(ANALYTICS_DAY_RANGE_KEY, dayRange.name)
-        }
-    }
 }
 
 data class AnalyticsUiState(
-    val scrobblesCount: LocalResource<Long> = LocalResource.Loading(),
-    val artistCount: LocalResource<Long> = LocalResource.Loading(),
-    val totalListenTimeInSeconds: LocalResource<Long> = LocalResource.Loading(),
-    val dayRange: DayRange = DayRange.LAST_7_DAYS,
-    /** Periods back from now: 0 is the present one, 1 the one before it. */
-    val periodOffset: Int = 0,
+    /** The month or year on the ruler; null until the first load. */
+    val period: StatsPeriod? = null,
+    /** The day of the first play in the history, where the ruler starts. */
+    val firstPlay: LocalDate? = null,
     val periodStart: LocalDate? = null,
     val periodEnd: LocalDate? = null,
     val stats: LocalResource<AnalyticsPeriodStats> = LocalResource.Loading(),
-    /** Null when the previous period held nothing — the screen then shows no deltas at all. */
+    /** Null when the previous period held nothing — the screen then shows no comparison. */
     val previousStats: AnalyticsPeriodStats? = null,
+    /** True while the period is still running, so it is compared with as many days of the last one. */
+    val previousIsPartial: Boolean = false,
+    /** The songs named by the repeat and new-finds cards, by video id. */
+    val periodSongs: Map<String, SongEntity> = emptyMap(),
     val recentlyRecord: LocalResource<List<Pair<PlaybackEventEntity, SongEntity>>> = LocalResource.Loading(),
     val topTracks: LocalResource<List<Pair<TopPlayedTracks, SongEntity>>> = LocalResource.Loading(),
     val topArtists: LocalResource<List<Pair<TopPlayedArtist, ArtistEntity>>> = LocalResource.Loading(),
     val topAlbums: LocalResource<List<Pair<TopPlayedAlbum, AlbumEntity>>> = LocalResource.Loading(),
-    val scrobblesLineChart: LocalResource<List<Pair<ChartType, Long>>> = LocalResource.Loading(),
     /** The calendar year holding the period on screen, for the listening calendar and milestones. */
     val listeningYear: LocalResource<ListeningYear> = LocalResource.Loading(),
-    /** A span the user picked; when set it replaces [dayRange] and [periodOffset] steps by its length. */
-    val customRange: CustomRange? = null,
     val genres: LocalResource<GenreStats> = LocalResource.Loading(),
     /** Songs of the period still waiting for a genre lookup while the screen is open. */
     val genreLookupRemaining: Int = 0,
 ) {
-    data class CustomRange(
-        val start: LocalDate,
-        val end: LocalDate,
-    ) {
-        val lengthInDays: Int get() = start.daysUntil(end) + 1
-    }
-
-    /** True while the window is in the past, so the forward arrow has somewhere to go. */
-    val canStepForward: Boolean get() = periodOffset > 0
-
+    /** The ranges the Analytics pill used to offer; top lists saved with one still name it. */
     enum class DayRange(
         val lengthInDays: Int,
     ) {
         LAST_7_DAYS(7),
         LAST_30_DAYS(30),
         LAST_90_DAYS(90),
-
-        /** Length is unused — a year steps by calendar years, see rangeFor. */
         THIS_YEAR(365),
-    }
-
-    sealed class ChartType {
-        data class Day(
-            val day: LocalDate,
-        ) : ChartType()
-
-        /**
-         * Seven days, inclusive at both ends.
-         *
-         * Thirty rows is not a chart, it is a list nobody reads to the end — so the 30-day range
-         * buckets by week. Four buckets of exactly seven days, rather than four-and-a-bit covering
-         * all thirty: an uneven last bucket would carry more days than the others and draw a
-         * longer bar for it, which is the one thing a bar chart must not do.
-         */
-        data class Week(
-            val start: LocalDate,
-            val end: LocalDate,
-        ) : ChartType()
-
-        /** [from]/[to] cut the month to a custom range; null for the presets, which count the whole month. */
-        data class Month(
-            val month: kotlinx.datetime.Month,
-            val year: Int,
-            val from: LocalDate? = null,
-            val to: LocalDate? = null,
-        ) : ChartType()
     }
 }

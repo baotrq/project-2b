@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,12 +22,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import com.maxrave.domain.data.model.analytics.AnalyticsPeriodStats
 import com.maxrave.domain.data.model.analytics.ListeningFingerprint
@@ -37,23 +31,15 @@ import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.analytics_genre_looking_up
-import simpmusic.composeapp.generated.resources.analytics_genre_coverage
-import org.jetbrains.compose.resources.pluralStringResource
-import androidx.compose.ui.text.style.TextOverflow
-import com.maxrave.domain.data.model.analytics.GenreStats
 import simpmusic.composeapp.generated.resources.albums
 import simpmusic.composeapp.generated.resources.analytics_axis_concentration
 import simpmusic.composeapp.generated.resources.analytics_axis_consistency
 import simpmusic.composeapp.generated.resources.analytics_axis_discovery
 import simpmusic.composeapp.generated.resources.analytics_axis_diversity
 import simpmusic.composeapp.generated.resources.analytics_axis_replay
-import simpmusic.composeapp.generated.resources.analytics_busiest_hour
 import simpmusic.composeapp.generated.resources.analytics_decade_coverage
 import simpmusic.composeapp.generated.resources.analytics_decade_pre
-import simpmusic.composeapp.generated.resources.analytics_hour_span
 import simpmusic.composeapp.generated.resources.analytics_no_previous
-import simpmusic.composeapp.generated.resources.analytics_plays_in_hour
 import simpmusic.composeapp.generated.resources.analytics_previous_period
 import simpmusic.composeapp.generated.resources.analytics_previous_was
 import simpmusic.composeapp.generated.resources.analytics_songs
@@ -252,88 +238,6 @@ private fun valuePath(
     }
 
 /**
- * Twenty-four filled wedges around a hole — Last.fm's "Listening clock".
- *
- * Wedges rather than spokes, and every hour keeps a dark wedge running the full ring behind its
- * value. Without that track an hour with one play and an hour with none look nearly the same: the
- * eye reads a short spoke as a missing tick rather than as "almost nothing here".
- */
-@Composable
-fun ListeningClockChart(
-    playsByHour: List<Int>,
-    modifier: Modifier = Modifier,
-    diameter: Dp = 190.dp,
-) {
-    val hours = if (playsByHour.size == 24) playsByHour else List(24) { 0 }
-    val peak = hours.indices.maxByOrNull { hours[it] } ?: 0
-    val max = hours.maxOrNull()?.coerceAtLeast(1) ?: 1
-    val track = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.10f)
-
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-        val accent = seed
-        Canvas(Modifier.size(diameter)) {
-            val outer = size.minDimension / 2f
-            val inner = outer * 0.46f
-            val gap = 2.2f
-            hours.forEachIndexed { hour, count ->
-                val start = hour * 15f + gap / 2f - 90f
-                val sweep = 15f - gap
-                drawWedge(center, inner, outer, start, sweep, track)
-                if (count > 0) {
-                    val valueOuter = inner + (outer - inner) * (count.toFloat() / max)
-                    drawWedge(
-                        center, inner, valueOuter, start, sweep,
-                        if (count > max * 0.55f) accent else accent.copy(alpha = 0.45f),
-                    )
-                }
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(stringResource(Res.string.analytics_busiest_hour), style = typo().bodySmall, maxLines = 1)
-            Text(
-                stringResource(Res.string.analytics_hour_span, hourLabel(peak), hourLabel((peak + 1) % 24)),
-                style = typo().labelMedium,
-                color = Color.White,
-                maxLines = 1,
-            )
-            Text(
-                stringResource(Res.string.analytics_plays_in_hour),
-                style = typo().bodySmall,
-                maxLines = 1,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            Text("${hours[peak]}", style = typo().labelMedium, color = Color.White, maxLines = 1)
-        }
-    }
-}
-
-/** One annulus sector, built by hand — `drawArc` can only stroke a ring, not fill a slice of one. */
-private fun DrawScope.drawWedge(
-    center: Offset,
-    inner: Float,
-    outer: Float,
-    startDeg: Float,
-    sweepDeg: Float,
-    color: Color,
-) {
-    val path =
-        Path().apply {
-            val steps = 6
-            repeat(steps + 1) { i ->
-                val a = ((startDeg + sweepDeg * i / steps) * PI / 180f).toFloat()
-                val p = Offset(center.x + cos(a) * outer, center.y + sin(a) * outer)
-                if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
-            }
-            for (i in steps downTo 0) {
-                val a = ((startDeg + sweepDeg * i / steps) * PI / 180f).toFloat()
-                lineTo(center.x + cos(a) * inner, center.y + sin(a) * inner)
-            }
-            close()
-        }
-    drawPath(path, color)
-}
-
-/**
  * Plays by release decade, with the share of plays that could be dated stated underneath.
  *
  * The coverage line is required, not polite: `playback_event.albumBrowseId` is nullable, so radio
@@ -397,88 +301,6 @@ fun DecadeChart(
 }
 
 /**
- * The period's genres, drawn as [DecadeChart] draws decades, plus two notes: the share of plays a
- * genre could be given (a play counts for every genre of its song, so the bars do not add up to the
- * plays), and the songs still being looked up while the screen is open.
- *
- * Unlike a decade, a genre's name is the information, so the name column is as wide as the longest
- * name on show (at most half the row) and the bars take what is left; only a name longer than half
- * the row is cut.
- */
-@Composable
-fun GenreChart(
-    stats: GenreStats,
-    lookingUp: Int,
-    modifier: Modifier = Modifier,
-) {
-    val max = (stats.rows.maxOfOrNull { it.plays } ?: 0).coerceAtLeast(1)
-    val trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f)
-    val labelStyle = typo().bodySmall
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val widestLabel =
-        remember(stats.rows, labelStyle, density) {
-            val px = stats.rows.maxOfOrNull { measurer.measure(it.label, labelStyle, maxLines = 1, softWrap = false).size.width } ?: 0
-            with(density) { px.toDp() } + LabelGap
-        }
-    BoxWithConstraints(modifier) {
-        val labelWidth = widestLabel.coerceAtMost(maxWidth / 2)
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            stats.rows.forEach { row ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = row.label,
-                        style = labelStyle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.width(labelWidth).padding(end = LabelGap),
-                    )
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(16.dp)
-                            .clip(CircleShape)
-                            .background(trackColor),
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth((row.plays.toFloat() / max).coerceIn(0.02f, 1f))
-                                .height(16.dp)
-                                .clip(CircleShape)
-                                .background(if (row.plays == max) seed else seed.copy(alpha = 0.45f)),
-                        )
-                    }
-                    Text(
-                        "${row.plays}",
-                        style = typo().bodySmall,
-                        maxLines = 1,
-                        modifier = Modifier.padding(start = 10.dp).width(40.dp),
-                    )
-                }
-            }
-            if (stats.rows.isNotEmpty()) {
-                Text(
-                    stringResource(Res.string.analytics_genre_coverage, "${stats.coveragePercent}%"),
-                    style = typo().bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-            if (lookingUp > 0) {
-                Text(
-                    pluralStringResource(Res.plurals.analytics_genre_looking_up, lookingUp, lookingUp),
-                    style = typo().bodySmall,
-                    color = seed,
-                )
-            }
-        }
-    }
-}
-
-/** Space between a genre's name and its bar. */
-private val LabelGap = 8.dp
-
-/**
  * A change against the same span one period earlier, or null when there is nothing to compare to.
  *
  * Returning null rather than "+100%" is the whole point: on a first week every figure would
@@ -499,4 +321,3 @@ fun percentDelta(
  * format specifier, so `%1$02d` is left in the output verbatim. Padding belongs in Kotlin; the
  * resource only ever joins already-formatted pieces.
  */
-private fun hourLabel(hour: Int): String = "${hour.toString().padStart(2, '0')}:00"

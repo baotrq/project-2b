@@ -305,19 +305,66 @@ fun SearchScreen(
         showBottomSheet = true
     }
 
+    // What tapping a result does, the same from the top result card and from a row.
+    val openResult: (SearchResultType) -> Unit = { result ->
+        val playRadio: (Track, String) -> Unit = { track, type ->
+            searchViewModel.setQueueData(
+                QueueData.Data(
+                    listTracks = arrayListOf(track),
+                    firstPlayedTrack = track,
+                    playlistId = "RDAMVM${track.videoId}",
+                    playlistName = "\"${searchText}\" ${getStringBlocking(Res.string.in_search)}",
+                    playlistType = PlaylistType.RADIO,
+                    continuation = null,
+                ),
+            )
+            searchViewModel.loadMediaItem(track, type)
+        }
+        when (result) {
+            is SongsResult -> playRadio(result.toTrack(), Config.SONG_CLICK)
+            is VideosResult -> playRadio(result.toTrack(), Config.VIDEO_CLICK)
+            is AlbumsResult -> navController.navigate(AlbumDestination(result.browseId))
+            is ArtistsResult -> navController.navigate(ArtistDestination(result.browseId))
+            is PlaylistsResult ->
+                if (result.resultType == "Podcast") {
+                    navController.navigate(PodcastDestination(result.browseId))
+                } else {
+                    navController.navigate(PlaylistDestination(result.browseId))
+                }
+        }
+    }
+    val resultRow: @Composable (SearchResultType) -> Unit = { result ->
+        val trackRow: @Composable (Track, Boolean) -> Unit = { track, isVideo ->
+            SongFullWidthItems(
+                track = track,
+                isPlaying = track.videoId == currentVideoId,
+                modifier = Modifier,
+                onMoreClickListener = { onMoreClick(track.toSongEntity()) },
+                onClickListener = { openResult(result) },
+                videoTag = isVideo,
+                onAddToQueue = { sharedViewModel.addListToQueue(arrayListOf(track)) },
+                selectionMode = selectionState.isActive,
+                isSelected = selectionState.isSelected(track.videoId),
+                onLongClick = { selectionState.start(it) },
+                onSelectToggle = { selectionState.toggle(it) },
+            )
+        }
+        when (result) {
+            is SongsResult -> trackRow(result.toTrack(), false)
+            is VideosResult -> trackRow(result.toTrack(), true)
+            is AlbumsResult -> PlaylistFullWidthItems(data = result, onClickListener = { openResult(result) })
+            is ArtistsResult -> ArtistFullWidthItems(data = result, onClickListener = { openResult(result) })
+            is PlaylistsResult -> PlaylistFullWidthItems(data = result, onClickListener = { openResult(result) })
+        }
+    }
+
     // Runs a past search again, exactly as tapping it in the history list does.
     val runHistorySearch: (String) -> Unit = { historyItem ->
         searchText = historyItem
         focusManager.clearFocus()
         isSearchSubmitted = true
         searchViewModel.insertSearchHistory(historyItem)
-        when (searchScreenState.searchType) {
-            SearchType.SONGS -> searchViewModel.searchSongs(historyItem)
-            SearchType.ALBUMS -> searchViewModel.searchAlbums(historyItem)
-            SearchType.ARTISTS -> searchViewModel.searchArtists(historyItem)
-            SearchType.PLAYLISTS -> searchViewModel.searchPlaylists(historyItem)
-            SearchType.PODCASTS -> searchViewModel.searchPodcast(historyItem)
-        }
+        searchViewModel.search(historyItem)
     }
 
     // The landing's recent songs row is re-read whenever the landing comes back into view, so a
@@ -433,13 +480,7 @@ fun SearchScreen(
                 focusManager.clearFocus()
                 isSearchSubmitted = true
                 searchViewModel.insertSearchHistory(query)
-                when (searchScreenState.searchType) {
-                    SearchType.SONGS -> searchViewModel.searchSongs(query)
-                    SearchType.ALBUMS -> searchViewModel.searchAlbums(query)
-                    SearchType.ARTISTS -> searchViewModel.searchArtists(query)
-                    SearchType.PLAYLISTS -> searchViewModel.searchPlaylists(query)
-                    SearchType.PODCASTS -> searchViewModel.searchPodcast(query)
-                }
+                searchViewModel.search(query)
             },
             onDismiss = { showRecognition = false },
         )
@@ -521,13 +562,7 @@ fun SearchScreen(
                                                 focusManager.clearFocus()
                                                 isSearchSubmitted = true
                                                 searchViewModel.insertSearchHistory(suggestion)
-                                                when (searchScreenState.searchType) {
-                                                    SearchType.SONGS -> searchViewModel.searchSongs(suggestion)
-                                                    SearchType.ALBUMS -> searchViewModel.searchAlbums(suggestion)
-                                                    SearchType.ARTISTS -> searchViewModel.searchArtists(suggestion)
-                                                    SearchType.PLAYLISTS -> searchViewModel.searchPlaylists(suggestion)
-                                                    SearchType.PODCASTS -> searchViewModel.searchPodcast(suggestion)
-                                                }
+                                                searchViewModel.search(suggestion)
                                             },
                                         ).padding(horizontal = 12.dp, vertical = 2.dp)
                                         .clip(RoundedCornerShape(8.dp)),
@@ -609,13 +644,7 @@ fun SearchScreen(
                                                 focusManager.clearFocus()
                                                 isSearchSubmitted = true
                                                 searchViewModel.insertSearchHistory(historyItem)
-                                                when (searchScreenState.searchType) {
-                                                    SearchType.SONGS -> searchViewModel.searchSongs(historyItem)
-                                                    SearchType.ALBUMS -> searchViewModel.searchAlbums(historyItem)
-                                                    SearchType.ARTISTS -> searchViewModel.searchArtists(historyItem)
-                                                    SearchType.PLAYLISTS -> searchViewModel.searchPlaylists(historyItem)
-                                                    SearchType.PODCASTS -> searchViewModel.searchPodcast(historyItem)
-                                                }
+                                                searchViewModel.search(historyItem)
                                             }.padding(horizontal = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -817,13 +846,7 @@ fun SearchScreen(
                                 if (query.isNotEmpty()) {
                                     isSearchSubmitted = true
                                     searchViewModel.insertSearchHistory(query)
-                                    when (searchScreenState.searchType) {
-                                        SearchType.SONGS -> searchViewModel.searchSongs(query)
-                                        SearchType.ALBUMS -> searchViewModel.searchAlbums(query)
-                                        SearchType.ARTISTS -> searchViewModel.searchArtists(query)
-                                        SearchType.PLAYLISTS -> searchViewModel.searchPlaylists(query)
-                                        SearchType.PODCASTS -> searchViewModel.searchPodcast(query)
-                                    }
+                                    searchViewModel.search(query, searchScreenState.searchType)
                                 }
                             },
                             isRefreshing = uiState is SearchScreenUIState.Loading,
@@ -868,7 +891,10 @@ fun SearchScreen(
                                             // Search Results List
                                             val currentResults =
                                                 when (searchScreenState.searchType) {
+                                                    SearchType.ALL ->
+                                                        with(searchScreenState.overview) { listOfNotNull(top) + sections.flatMap { it.second } }
                                                     SearchType.SONGS -> searchScreenState.searchSongsResult
+                                                    SearchType.VIDEOS -> searchScreenState.searchVideosResult
                                                     SearchType.ALBUMS -> searchScreenState.searchAlbumsResult
                                                     SearchType.ARTISTS -> searchScreenState.searchArtistsResult
                                                     SearchType.PLAYLISTS -> searchScreenState.searchPlaylistsResult
@@ -887,134 +913,17 @@ fun SearchScreen(
                                                             ),
                                                         state = resultsState,
                                                     ) {
-                                                        items(currentResults) { result ->
-                                                            when (result) {
-                                                                is SongsResult -> {
-                                                                    SongFullWidthItems(
-                                                                        track = result.toTrack(),
-                                                                        isPlaying = result.videoId == currentVideoId,
-                                                                        modifier = Modifier,
-                                                                        onMoreClickListener = {
-                                                                            onMoreClick(result.toTrack().toSongEntity())
-                                                                        },
-                                                                        onClickListener = {
-                                                                            val firstTrack = result.toTrack()
-                                                                            searchViewModel.setQueueData(
-                                                                                QueueData.Data(
-                                                                                    listTracks = arrayListOf(firstTrack),
-                                                                                    firstPlayedTrack = firstTrack,
-                                                                                    playlistId = "RDAMVM${result.videoId}",
-                                                                                    playlistName =
-                                                                                        "\"${searchText}\" ${
-                                                                                            getStringBlocking(
-                                                                                                Res.string.in_search,
-                                                                                            )
-                                                                                        }",
-                                                                                    playlistType = PlaylistType.RADIO,
-                                                                                    continuation = null,
-                                                                                ),
-                                                                            )
-                                                                            searchViewModel.loadMediaItem(firstTrack, Config.SONG_CLICK)
-                                                                        },
-                                                                        onAddToQueue = {
-                                                                            sharedViewModel.addListToQueue(
-                                                                                arrayListOf(result.toTrack()),
-                                                                            )
-                                                                        },
-                                                                        selectionMode = selectionState.isActive,
-                                                                        isSelected = selectionState.isSelected(result.videoId),
-                                                                        onLongClick = { selectionState.start(it) },
-                                                                        onSelectToggle = { selectionState.toggle(it) },
-                                                                    )
-                                                                }
-
-                                                                is VideosResult -> {
-                                                                    SongFullWidthItems(
-                                                                        track = result.toTrack(),
-                                                                        isPlaying = result.videoId == currentVideoId,
-                                                                        modifier = Modifier,
-                                                                        onMoreClickListener = {
-                                                                            onMoreClick(result.toTrack().toSongEntity())
-                                                                        },
-                                                                        onClickListener = {
-                                                                            val firstTrack = result.toTrack()
-                                                                            searchViewModel.setQueueData(
-                                                                                QueueData.Data(
-                                                                                    listTracks = arrayListOf(firstTrack),
-                                                                                    firstPlayedTrack = firstTrack,
-                                                                                    playlistId = "RDAMVM${result.videoId}",
-                                                                                    playlistName =
-                                                                                        "\"${searchText}\" ${
-                                                                                            getStringBlocking(
-                                                                                                Res.string.in_search,
-                                                                                            )
-                                                                                        }",
-                                                                                    playlistType = PlaylistType.RADIO,
-                                                                                    continuation = null,
-                                                                                ),
-                                                                            )
-                                                                            searchViewModel.loadMediaItem(firstTrack, Config.VIDEO_CLICK)
-                                                                        },
-                                                                        videoTag = true,
-                                                                        onAddToQueue = {
-                                                                            sharedViewModel.addListToQueue(
-                                                                                arrayListOf(result.toTrack()),
-                                                                            )
-                                                                        },
-                                                                        selectionMode = selectionState.isActive,
-                                                                        isSelected = selectionState.isSelected(result.videoId),
-                                                                        onLongClick = { selectionState.start(it) },
-                                                                        onSelectToggle = { selectionState.toggle(it) },
-                                                                    )
-                                                                }
-
-                                                                is AlbumsResult -> {
-                                                                    PlaylistFullWidthItems(
-                                                                        data = result,
-                                                                        onClickListener = {
-                                                                            navController.navigate(
-                                                                                AlbumDestination(
-                                                                                    result.browseId,
-                                                                                ),
-                                                                            )
-                                                                        },
-                                                                    )
-                                                                }
-
-                                                                is ArtistsResult -> {
-                                                                    ArtistFullWidthItems(
-                                                                        data = result,
-                                                                        onClickListener = {
-                                                                            navController.navigate(
-                                                                                ArtistDestination(
-                                                                                    result.browseId,
-                                                                                ),
-                                                                            )
-                                                                        },
-                                                                    )
-                                                                }
-
-                                                                is PlaylistsResult -> {
-                                                                    PlaylistFullWidthItems(
-                                                                        data = result,
-                                                                        onClickListener = {
-                                                                            if (result.resultType == "Podcast") {
-                                                                                navController.navigate(
-                                                                                    PodcastDestination(
-                                                                                        result.browseId,
-                                                                                    ),
-                                                                                )
-                                                                            } else {
-                                                                                navController.navigate(
-                                                                                    PlaylistDestination(
-                                                                                        result.browseId,
-                                                                                    ),
-                                                                                )
-                                                                            }
-                                                                        },
-                                                                    )
-                                                                }
-                                                            }
+                                                        if (searchScreenState.searchType == SearchType.ALL) {
+                                                            searchOverviewItems(
+                                                                overview = searchScreenState.overview,
+                                                                playingVideoId = currentVideoId,
+                                                                onOpen = openResult,
+                                                                onMore = { onMoreClick(it) },
+                                                                onSeeAll = { searchViewModel.openResultsTab(it, searchText) },
+                                                                row = resultRow,
+                                                            )
+                                                        } else {
+                                                            items(currentResults) { result -> resultRow(result) }
                                                         }
                                                         // Space at bottom to account for bottom navigation and mini player
                                                         item { Spacer(modifier = Modifier.height(150.dp)) }
@@ -1057,13 +966,7 @@ fun SearchScreen(
                                                 Spacer(modifier = Modifier.height(10.dp))
                                                 Button(onClick = {
                                                     if (searchText.isNotEmpty()) {
-                                                        when (searchScreenState.searchType) {
-                                                            SearchType.SONGS -> searchViewModel.searchSongs(searchText)
-                                                            SearchType.ALBUMS -> searchViewModel.searchAlbums(searchText)
-                                                            SearchType.ARTISTS -> searchViewModel.searchArtists(searchText)
-                                                            SearchType.PLAYLISTS -> searchViewModel.searchPlaylists(searchText)
-                                                            SearchType.PODCASTS -> searchViewModel.searchPodcast(searchText)
-                                                        }
+                                                        searchViewModel.search(searchText, searchScreenState.searchType)
                                                     }
                                                 }) {
                                                     Text(text = stringResource(Res.string.retry))
@@ -1127,10 +1030,10 @@ fun SearchScreen(
                 onSelectAll = {
                     val visible =
                         when (searchScreenState.searchType) {
-                            SearchType.SONGS ->
-                                searchScreenState.searchSongsResult.mapNotNull {
-                                    (it as? SongsResult)?.videoId ?: (it as? VideosResult)?.videoId
-                                }
+                            SearchType.ALL ->
+                                with(searchScreenState.overview) { songs.map { it.videoId } + videos.map { it.videoId } }
+                            SearchType.SONGS -> searchScreenState.searchSongsResult.map { it.videoId }
+                            SearchType.VIDEOS -> searchScreenState.searchVideosResult.map { it.videoId }
                             else -> emptyList()
                         }
                     selectionState.toggleSelectAll(visible)
@@ -1169,13 +1072,7 @@ fun SearchScreen(
                             isSearchSubmitted = true
                             focusManager.clearFocus()
                             searchViewModel.insertSearchHistory(query)
-                            when (searchScreenState.searchType) {
-                                SearchType.SONGS -> searchViewModel.searchSongs(query)
-                                SearchType.ALBUMS -> searchViewModel.searchAlbums(query)
-                                SearchType.ARTISTS -> searchViewModel.searchArtists(query)
-                                SearchType.PLAYLISTS -> searchViewModel.searchPlaylists(query)
-                                SearchType.PODCASTS -> searchViewModel.searchPodcast(query)
-                            }
+                            searchViewModel.search(query)
                         }
                     },
                     expanded = false,

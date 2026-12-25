@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -36,16 +37,19 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.albums
+import simpmusic.composeapp.generated.resources.all
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.playlists
 import simpmusic.composeapp.generated.resources.podcasts
 import simpmusic.composeapp.generated.resources.songs
+import simpmusic.composeapp.generated.resources.videos
 
 // State cho tìm kiếm
 data class SearchScreenState(
-    val searchType: SearchType = SearchType.SONGS,
-    // Songs and videos in one list, best match first: see [mergeByMatch].
-    val searchSongsResult: List<SearchResultType> = emptyList(),
+    val searchType: SearchType = SearchType.ALL,
+    val overview: SearchOverview = SearchOverview(),
+    val searchSongsResult: List<SongsResult> = emptyList(),
+    val searchVideosResult: List<VideosResult> = emptyList(),
     val searchAlbumsResult: List<AlbumsResult> = emptyList(),
     val searchArtistsResult: List<ArtistsResult> = emptyList(),
     val searchPlaylistsResult: List<PlaylistsResult> = emptyList(),
@@ -54,9 +58,34 @@ data class SearchScreenState(
     val suggestYTItems: List<SearchResultType> = emptyList(),
 )
 
+/** The All tab: YouTube's own top result, then the first few of each kind, without that result again. */
+data class SearchOverview(
+    val top: SearchResultType? = null,
+    val songs: List<SongsResult> = emptyList(),
+    val videos: List<VideosResult> = emptyList(),
+    val artists: List<ArtistsResult> = emptyList(),
+    val albums: List<AlbumsResult> = emptyList(),
+    val playlists: List<PlaylistsResult> = emptyList(),
+) {
+    /** Each kind that has results, under the tab that lists all of it. */
+    val sections: List<Pair<SearchType, List<SearchResultType>>>
+        get() =
+            listOf(
+                SearchType.SONGS to songs,
+                SearchType.VIDEOS to videos,
+                SearchType.ARTISTS to artists,
+                SearchType.ALBUMS to albums,
+                SearchType.PLAYLISTS to playlists,
+            ).filter { it.second.isNotEmpty() }
+
+    val isEmpty: Boolean get() = top == null && sections.isEmpty()
+}
+
 // Loại tìm kiếm
 enum class SearchType {
+    ALL,
     SONGS,
+    VIDEOS,
     ARTISTS,
     ALBUMS,
     PLAYLISTS,
@@ -65,7 +94,9 @@ enum class SearchType {
 
 fun SearchType.toStringRes(): StringResource =
     when (this) {
+        SearchType.ALL -> Res.string.all
         SearchType.SONGS -> Res.string.songs
+        SearchType.VIDEOS -> Res.string.videos
         SearchType.ALBUMS -> Res.string.albums
         SearchType.ARTISTS -> Res.string.artists
         SearchType.PLAYLISTS -> Res.string.playlists
@@ -197,26 +228,62 @@ class SearchViewModel(
     }
 
     /**
-     * Songs and videos together: a lot of music (remixes, covers, uploads) exists only as a video,
-     * and YouTube's Songs filter never shows it. Both filters are asked and the results merged by
-     * how well they match the query.
+     * The All tab. Everything is asked at once and only first pages are read, so it answers about as
+     * fast as one tab; a kind that fails is left out, and only all of them failing is an error.
      */
-    fun searchSongs(query: String) {
-        startSearch(SearchType.SONGS) {
-            val songs = async { searchRepository.getSearchDataSong(query).first() }
-            val videos = async { searchRepository.getSearchDataVideo(query).first() }
-            val songResult = songs.await()
-            val videoResult = videos.await()
-            if (songResult is Resource.Error && videoResult is Resource.Error) {
+    private fun searchAll(query: String) {
+        startSearch(SearchType.ALL) {
+            val top = async { searchRepository.getSearchTopResult(query) }
+            val songs = async { searchRepository.getSearchDataSong(query, morePages = 0).first() }
+            val videos = async { searchRepository.getSearchDataVideo(query, morePages = 0).first() }
+            val artists = async { searchRepository.getSearchDataArtist(query, morePages = 0).first() }
+            val albums = async { searchRepository.getSearchDataAlbum(query, morePages = 0).first() }
+            val playlists = async { searchRepository.getSearchDataPlaylist(query, morePages = 0).first() }
+            val results = listOf(songs, videos, artists, albums, playlists).awaitAll()
+            val pick = top.await()
+            if (pick == null && results.all { it is Resource.Error }) {
                 _searchScreenUIState.value = SearchScreenUIState.Error
                 return@startSearch
             }
-            _searchScreenState.update { state ->
-                state.copy(
-                    searchSongsResult = mergeByMatch(query, songResult.data.orEmpty(), videoResult.data.orEmpty()),
+            val overview =
+                searchOverview(
+                    top = pick,
+                    songs = songs.await().data.orEmpty(),
+                    videos = videos.await().data.orEmpty(),
+                    artists = artists.await().data.orEmpty(),
+                    albums = albums.await().data.orEmpty(),
+                    playlists = playlists.await().data.orEmpty(),
                 )
+            _searchScreenState.update { it.copy(overview = overview) }
+            found(SearchType.ALL, query)
+        }
+    }
+
+    private fun searchSongs(query: String) {
+        startSearch(SearchType.SONGS) {
+            searchRepository.getSearchDataSong(query).collect { values ->
+                when (values) {
+                    is Resource.Success -> {
+                        _searchScreenState.update { it.copy(searchSongsResult = values.data.orEmpty()) }
+                        found(SearchType.SONGS, query)
+                    }
+                    is Resource.Error -> _searchScreenUIState.value = SearchScreenUIState.Error
+                }
             }
-            found(SearchType.SONGS, query)
+        }
+    }
+
+    private fun searchVideos(query: String) {
+        startSearch(SearchType.VIDEOS) {
+            searchRepository.getSearchDataVideo(query).collect { values ->
+                when (values) {
+                    is Resource.Success -> {
+                        _searchScreenState.update { it.copy(searchVideosResult = values.data.orEmpty()) }
+                        found(SearchType.VIDEOS, query)
+                    }
+                    is Resource.Error -> _searchScreenUIState.value = SearchScreenUIState.Error
+                }
+            }
         }
     }
 
@@ -244,7 +311,7 @@ class SearchViewModel(
         }
     }
 
-    fun searchAlbums(query: String) {
+    private fun searchAlbums(query: String) {
         startSearch(SearchType.ALBUMS) {
             searchRepository.getSearchDataAlbum(query).collect { values ->
                 when (values) {
@@ -267,7 +334,7 @@ class SearchViewModel(
         }
     }
 
-    fun searchPodcast(query: String) {
+    private fun searchPodcast(query: String) {
         startSearch(SearchType.PODCASTS) {
             searchRepository.getSearchDataPodcast(query).collect { values ->
                 when (values) {
@@ -290,7 +357,7 @@ class SearchViewModel(
         }
     }
 
-    fun searchArtists(query: String) {
+    private fun searchArtists(query: String) {
         startSearch(SearchType.ARTISTS) {
             searchRepository.getSearchDataArtist(query).collect { values ->
                 when (values) {
@@ -314,7 +381,7 @@ class SearchViewModel(
     }
 
     /** YouTube's own (featured) playlists first, then community ones. */
-    fun searchPlaylists(query: String) {
+    private fun searchPlaylists(query: String) {
         startSearch(SearchType.PLAYLISTS) {
             val featured = async { searchRepository.getSearchDataFeaturedPlaylist(query).first() }
             val community = async { searchRepository.getSearchDataPlaylist(query).first() }
@@ -370,8 +437,18 @@ class SearchViewModel(
             _searchScreenUIState.value = SearchScreenUIState.Success
             return
         }
+        search(query, type)
+    }
+
+    /** Searches [query] for one tab, whether or not that tab already holds it. A new search starts on All. */
+    fun search(
+        query: String,
+        type: SearchType = SearchType.ALL,
+    ) {
         when (type) {
+            SearchType.ALL -> searchAll(query)
             SearchType.SONGS -> searchSongs(query)
+            SearchType.VIDEOS -> searchVideos(query)
             SearchType.ARTISTS -> searchArtists(query)
             SearchType.ALBUMS -> searchAlbums(query)
             SearchType.PLAYLISTS -> searchPlaylists(query)
@@ -388,37 +465,37 @@ class SearchViewModel(
 // How many recently played songs the search landing offers.
 private const val RECENT_SONG_COUNT = 15
 
-/**
- * Songs and videos merged, best match first. A result scores one point per query word found among
- * the words of its title and artists, compared without case or accents ("nuoc mat" matches "Nước
- * Mắt", đ as d). Ties keep each list's own order, interleaved song, video, song…, so with no word
- * to tell them apart YouTube's ranking still decides.
- */
-internal fun mergeByMatch(
-    query: String,
+// How many of each kind the All tab lists before its tab takes over.
+private const val OVERVIEW_TRACKS = 4
+private const val OVERVIEW_OTHERS = 3
+
+/** Without a card from YouTube the best song (or video) stands in, and nothing is listed twice. */
+internal fun searchOverview(
+    top: SearchResultType?,
     songs: List<SongsResult>,
     videos: List<VideosResult>,
-): List<SearchResultType> {
-    val queryWords = searchWords(query)
-    fun score(title: String?, artists: List<String>): Int {
-        val words = searchWords(title.orEmpty() + " " + artists.joinToString(" "))
-        return queryWords.count { it in words }
-    }
-    data class Ranked(val item: SearchResultType, val videoId: String, val score: Int, val rank: Int, val isVideo: Boolean)
-    val ranked =
-        songs.mapIndexed { i, it -> Ranked(it, it.videoId, score(it.title, it.artists.orEmpty().map { a -> a.name }), i, false) } +
-            videos.mapIndexed { i, it -> Ranked(it, it.videoId, score(it.title, it.artists.orEmpty().map { a -> a.name }), i, true) }
-    return ranked
-        .sortedWith(compareByDescending<Ranked> { it.score }.thenBy { it.rank }.thenBy { it.isVideo })
-        .distinctBy { it.videoId }
-        .map { it.item }
+    artists: List<ArtistsResult>,
+    albums: List<AlbumsResult>,
+    playlists: List<PlaylistsResult>,
+): SearchOverview {
+    val card = top ?: songs.firstOrNull() ?: videos.firstOrNull() ?: artists.firstOrNull() ?: albums.firstOrNull() ?: playlists.firstOrNull()
+    val shown = card?.resultId()
+    return SearchOverview(
+        top = card,
+        songs = songs.filter { it.resultId() != shown }.take(OVERVIEW_TRACKS),
+        videos = videos.filter { it.resultId() != shown }.take(OVERVIEW_TRACKS),
+        artists = artists.filter { it.resultId() != shown }.take(OVERVIEW_OTHERS),
+        albums = albums.filter { it.resultId() != shown }.take(OVERVIEW_OTHERS),
+        playlists = playlists.filter { it.resultId() != shown }.take(OVERVIEW_OTHERS),
+    )
 }
 
-private fun searchWords(text: String): Set<String> =
-    text.lowercase()
-        .replace('đ', 'd')
-        .normalizeNfd()
-        .replace(Regex("\\p{Mn}+"), "")
-        .split(Regex("[^\\p{L}\\p{N}]+"))
-        .filter { it.isNotEmpty() }
-        .toSet()
+internal fun SearchResultType.resultId(): String? =
+    when (this) {
+        is SongsResult -> videoId
+        is VideosResult -> videoId
+        is ArtistsResult -> browseId
+        is AlbumsResult -> browseId
+        is PlaylistsResult -> browseId.removePrefix("VL")
+        else -> null
+    }

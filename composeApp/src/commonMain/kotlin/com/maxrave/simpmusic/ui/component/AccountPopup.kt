@@ -64,12 +64,12 @@ import androidx.compose.ui.util.lerp
 import androidx.navigation.NavController
 import com.maxrave.domain.extension.now
 import com.maxrave.simpmusic.expect.ui.PlatformBackHandler
+import com.maxrave.simpmusic.ui.icon.AutoGraph
 import com.maxrave.simpmusic.ui.icon.Groups
-import com.maxrave.simpmusic.ui.icon.Notifications
 import com.maxrave.simpmusic.ui.icon.Person
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestination
-import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.screen.home.AccountAvatar
@@ -77,6 +77,7 @@ import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.analytics
 import simpmusic.composeapp.generated.resources.good_afternoon
 import simpmusic.composeapp.generated.resources.good_evening
 import simpmusic.composeapp.generated.resources.good_morning
@@ -85,7 +86,6 @@ import simpmusic.composeapp.generated.resources.guest
 import simpmusic.composeapp.generated.resources.listen_together
 import simpmusic.composeapp.generated.resources.log_in_to_YouTube
 import simpmusic.composeapp.generated.resources.name_card_open
-import simpmusic.composeapp.generated.resources.notification
 import kotlin.math.roundToInt
 
 /**
@@ -135,7 +135,10 @@ object AccountPopup {
 }
 
 @Composable
-fun AccountPopupHost(navController: NavController) {
+fun AccountPopupHost(
+    navController: NavController,
+    showAnalytics: Boolean,
+) {
     if (!AccountPopup.isOpen) return
 
     val density = LocalDensity.current
@@ -240,6 +243,7 @@ fun AccountPopupHost(navController: NavController) {
                     thumbnailUrl = AccountPopup.thumbnailUrl,
                     showAvatar = landed,
                     enabled = !closing,
+                    showAnalytics = showAnalytics,
                     onNavigate = { destination ->
                         AccountPopup.dismiss()
                         navController.navigate(destination)
@@ -278,6 +282,7 @@ private fun PopupContent(
     thumbnailUrl: String?,
     showAvatar: Boolean,
     enabled: Boolean,
+    showAnalytics: Boolean,
     onNavigate: (Any) -> Unit,
 ) {
     val signedIn = !accountName.isNullOrBlank()
@@ -356,7 +361,9 @@ private fun PopupContent(
         if (!signedIn) {
             PopupRow(SimpIcons.Person, Res.string.log_in_to_YouTube, enabled) { onNavigate(LoginDestination) }
         }
-        PopupRow(SimpIcons.Notifications, Res.string.notification, enabled) { onNavigate(NotificationDestination) }
+        if (showAnalytics) {
+            PopupRow(SimpIcons.AutoGraph, Res.string.analytics, enabled) { onNavigate(AnalyticsDestination) }
+        }
         PopupRow(SimpIcons.Groups, Res.string.listen_together, enabled) { onNavigate(ListenTogetherDestination) }
     }
 }

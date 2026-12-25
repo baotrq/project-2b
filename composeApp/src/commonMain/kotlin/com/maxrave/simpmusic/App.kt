@@ -768,7 +768,6 @@ fun App(
                                     viewModel = viewModel,
                                     onOpenNowPlaying = { isShowNowPlaylistScreen = true },
                                     isScrolledToTop = isScrolledToTop,
-                                    showAnalyticsTab = showAnalyticsTab,
                                     showMixForYouTab = showMixForYouTab,
                                     liquidGlass = isLiquidGlassEnabled == TRUE,
                                     // Kept under the in-window player too; only the tablet's side
@@ -780,7 +779,6 @@ fun App(
                             } else {
                                 AppBottomNavigationBar(
                                     navController = navController,
-                                    showAnalyticsTab = showAnalyticsTab,
                                     showMixForYouTab = showMixForYouTab,
                                 ) { klass ->
                                     viewModel.reloadDestination(klass)
@@ -1003,6 +1001,7 @@ fun App(
                                         ) {
                                             AppNavigationGraph(
                                                 innerPadding = innerPadding,
+                                                analyticsIsTab = useNavigationRail,
                                                 navController = navController,
                                                 hideNavBar = {
                                                     isNavBarVisible = false
@@ -1397,7 +1396,7 @@ fun App(
             },
         )
         // Above the Scaffold, so they cover the bars; under the player, which they never open over.
-        AccountPopupHost(navController)
+        AccountPopupHost(navController, showAnalytics = showAnalyticsTab)
         NameCardHost(navController)
         // Fork: outside the Scaffold so the player draws above its bottom bar, which stays
         // composed underneath (see the bottomBar block).

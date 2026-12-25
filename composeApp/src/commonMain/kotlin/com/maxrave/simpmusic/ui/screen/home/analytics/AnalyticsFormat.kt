@@ -152,23 +152,6 @@ fun weekdayFullName(day: DayOfWeek): String =
 @Composable
 fun formatChartDay(day: LocalDate): String = "${day.day} ${monthShortName(day.month)} ${day.year}"
 
-/**
- * `16 – 22 Aug` for a week inside one month, `28 Jul – 3 Aug` when it straddles two.
- *
- * The month is printed once where both ends share it — repeating it costs width the label column
- * does not have, and says nothing.
- */
-@Composable
-fun formatChartWeek(
-    start: LocalDate,
-    end: LocalDate,
-): String =
-    if (start.month == end.month) {
-        "${start.day} – ${end.day} ${monthShortName(end.month)}"
-    } else {
-        "${start.day} ${monthShortName(start.month)} – ${end.day} ${monthShortName(end.month)}"
-    }
-
 /** `22 Aug` — a date where the year is already obvious from its surroundings. */
 @Composable
 fun formatChartDayShort(day: LocalDate): String = "${day.day} ${monthShortName(day.month)}"
@@ -197,8 +180,7 @@ fun formatPeriodSpan(
     }
 
 /**
- * The name the range dropdown shows for [this] — "Last 30 days", "This year" — so any other screen
- * describing a period uses the dropdown's own words, and its translations, rather than a copy.
+ * The name of a range a saved top list was opened with — "Last 30 days", "This year".
  */
 fun AnalyticsUiState.DayRange.labelRes(): StringResource =
     when (this) {
@@ -222,13 +204,6 @@ fun formatNumericSpan(
     val from = if (start.year == end.year) "${start.day}/${start.month.number}" else "${start.day}/${start.month.number}/${start.year}"
     return "$from-${end.day}/${end.month.number}/${end.year}"
 }
-
-/** `Aug 2026` — the chart's month bucket, which used to render the raw enum name. */
-@Composable
-fun formatChartMonth(
-    month: Month,
-    year: Int,
-): String = "${monthShortName(month)} $year"
 
 /**
  * `21:40 · 22 Aug` — when a play happened.

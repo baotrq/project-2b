@@ -79,6 +79,7 @@ import com.maxrave.simpmusic.ui.icon.GraphicEq
 import com.maxrave.simpmusic.ui.icon.Info
 import com.maxrave.simpmusic.ui.icon.LogoDev
 import com.maxrave.simpmusic.ui.icon.Lyrics
+import com.maxrave.simpmusic.ui.icon.Notifications
 import com.maxrave.simpmusic.ui.icon.Palette
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.Storage
@@ -97,6 +98,8 @@ import simpmusic.composeapp.generated.resources.donate_summary
 import simpmusic.composeapp.generated.resources.lyrics_style
 import simpmusic.composeapp.generated.resources.lyrics_style_apple_music
 import simpmusic.composeapp.generated.resources.lyrics_style_classic
+import simpmusic.composeapp.generated.resources.notification
+import simpmusic.composeapp.generated.resources.notification_summary
 import simpmusic.composeapp.generated.resources.now_playing_style
 import simpmusic.composeapp.generated.resources.now_playing_style_apple_music
 import simpmusic.composeapp.generated.resources.now_playing_style_m3_expressive
@@ -181,6 +184,7 @@ internal fun SettingHome(
     selected: SettingPage?,
     showDonate: Boolean,
     onOpen: (SettingPage) -> Unit,
+    onOpenNotifications: () -> Unit,
 ) {
     NameCardEntry()
     SettingGroup(title = null) {
@@ -189,6 +193,13 @@ internal fun SettingHome(
         SettingCategoryRow(SettingPage.LYRICS_AI, SimpIcons.Lyrics, Res.string.settings_lyrics_ai_summary, selected, onOpen)
         SettingCategoryRow(SettingPage.ACCOUNTS_SYNC, SimpIcons.Sync, Res.string.settings_accounts_sync_summary, selected, onOpen)
         SettingCategoryRow(SettingPage.STORAGE_BACKUP, SimpIcons.Storage, Res.string.settings_storage_backup_summary, selected, onOpen)
+        SettingHomeRow(
+            title = stringResource(Res.string.notification),
+            icon = SimpIcons.Notifications,
+            summary = Res.string.notification_summary,
+            highlighted = false,
+            onClick = onOpenNotifications,
+        )
         SettingCategoryRow(SettingPage.ABOUT, SimpIcons.Info, Res.string.settings_about_summary, selected, onOpen)
     }
     var showDonateQr by rememberSaveable { mutableStateOf(false) }

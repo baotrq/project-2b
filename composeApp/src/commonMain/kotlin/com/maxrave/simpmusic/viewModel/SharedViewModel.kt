@@ -175,6 +175,7 @@ import kotlinx.coroutines.delay
 // DataStore key for the kotlin-footguns star prompt. Cleared on every version bump,
 // so the ask comes back after an update - same policy as OPEN_APP_TIME.
 const val FOOTGUNS_STAR_KEY = "footguns_starred"
+private const val PLAYER_VIDEO_TALL_KEY = "nhacnheo_video_tall"
 
 // Bump when the translation prompt changes; see aiTranslationCacheKey.
 private const val AI_TRANSLATION_PROMPT_VERSION = "#p2"
@@ -355,6 +356,16 @@ class SharedViewModel(
 
     fun setPlayerShowsVideo(showVideo: Boolean) {
         _playerShowsVideo.value = showVideo
+    }
+
+    // Fork: how Nhạc Nhẽo shows a music video, tall and cropped (the default) or small and whole.
+    // Kept across launches, and read here at start so the player never opens on the wrong one.
+    private val _playerVideoTall = MutableStateFlow(true)
+    val playerVideoTall: StateFlow<Boolean> = _playerVideoTall.asStateFlow()
+
+    fun setPlayerVideoTall(tall: Boolean) {
+        _playerVideoTall.value = tall
+        viewModelScope.launch { dataStoreManager.putString(PLAYER_VIDEO_TALL_KEY, tall.toString()) }
     }
 
     private var _timeline =
@@ -615,6 +626,9 @@ class SharedViewModel(
     }
 
     init {
+        viewModelScope.launch {
+            if (dataStoreManager.getString(PLAYER_VIDEO_TALL_KEY).first() == "false") _playerVideoTall.value = false
+        }
         startUsageStatistics()
         if (getPlatform() == Platform.Desktop) {
             viewModelScope.launch {

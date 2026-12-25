@@ -32,7 +32,6 @@ expect fun LiquidGlassAppBottomNavigationBar(
     backdrop: PlatformBackdrop,
     viewModel: SharedViewModel,
     isScrolledToTop: Boolean = false,
-    showAnalyticsTab: Boolean = false,
     showMixForYouTab: Boolean = false,
     onOpenNowPlaying: () -> Unit = {},
     // False draws the same folding bar in the flat material (liquid glass turned off).
@@ -83,7 +82,7 @@ sealed class BottomNavScreen(
         },
     )
 
-    // Only shown when local tracking is enabled.
+    // Rail and sidebar only, and only while local tracking is on; phones open it from the avatar.
     data object Analytics : BottomNavScreen(
         ordinal = 3,
         destination = AnalyticsDestination,
