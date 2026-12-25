@@ -44,7 +44,7 @@ n=1
 if [[ "$previous" == "bao-$day."* ]]; then n=$((${previous##*.} + 1)); fi
 tag="bao-$day.$n"
 version=$(sed -n 's/^version-name = "\(.*\)"/\1/p' gradle/libs.versions.toml)
-title="SimpMusic (Bao) $day.$n — $summary"
+title="Nhạc Nhẽo $day.$n — $summary"
 
 ./gradlew :androidApp:assembleRelease :vivoAndroidApp:assembleRelease
 
