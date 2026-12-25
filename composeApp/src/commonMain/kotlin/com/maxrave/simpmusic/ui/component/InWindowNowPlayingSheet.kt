@@ -1,5 +1,8 @@
 package com.maxrave.simpmusic.ui.component
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.withTransform
+import com.maxrave.simpmusic.ui.screen.player.video.VideoMirror
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -89,6 +92,9 @@ internal object MiniPlayerAnchor {
     var playerArt by mutableStateOf<Rect?>(null)
     var playerArtUrl by mutableStateOf<String?>(null)
 
+    /** The video the open player shows and where, or null: it then travels in the cover's place. */
+    var playerVideo by mutableStateOf<TravelVideo?>(null)
+
     /** A finger is on the mini player: the player is built, hidden, ahead of the tap. */
     var pressed by mutableStateOf(false)
 
@@ -145,6 +151,22 @@ internal object MiniPlayerAnchor {
         return if (playerArt != null && p < 1f) 0f else 1f
     }
 }
+
+/** A playing video's frames, and where the player draws them. */
+internal data class TravelVideo(
+    val mirror: VideoMirror,
+    val bounds: Rect,
+)
+
+// The video turns into the cover over this last share of the way down.
+private const val VIDEO_TO_COVER_FROM = 0.75f
+
+private fun videoGone(progress: Float): Float = ((progress - VIDEO_TO_COVER_FROM) / (1f - VIDEO_TO_COVER_FROM)).coerceIn(0f, 1f)
+
+// Built but not yet seen, a video is drawn too faintly to notice: at nothing at all it gets no picture.
+private const val UNSEEN_ALPHA = 0.001f
+
+private fun unseenAlpha(): Float = if (MiniPlayerAnchor.playerVideo != null && MiniPlayerAnchor.pressed) UNSEEN_ALPHA else 0f
 
 // Softer than Spring.StiffnessMediumLow: at that stiffness the cover covered most of its way in the
 // first few frames and then stopped hard, which read as a snap rather than one glide.
@@ -303,7 +325,7 @@ internal fun InWindowNowPlayingSheet(
                 .graphicsLayer {
                     val p = progress()
                     val (frame, radius) = frameAt(p)
-                    alpha = if (p >= 1f) 0f else 1f
+                    alpha = if (p >= 1f) unseenAlpha() else 1f
                     translationX = frame.left
                     translationY = frame.top
                     clip = p > 0f
@@ -332,7 +354,7 @@ internal fun InWindowNowPlayingSheet(
                         val frame = frameAt(p).first
                         translationX = -frame.left
                         translationY = -frame.top
-                        alpha = ((1f - p) / 0.5f).coerceIn(0f, 1f)
+                        alpha = ((1f - p) / 0.5f).coerceIn(unseenAlpha(), 1f)
                     },
             ) {
                 content(dismiss)
@@ -376,13 +398,66 @@ internal fun InWindowNowPlayingSheet(
                             }
                         }.graphicsLayer {
                             val p = progress()
-                            alpha = if (p >= 1f || p <= 0f) 0f else 1f
+                            alpha =
+                                when {
+                                    p >= 1f || p <= 0f -> 0f
+                                    // In video mode the cover only comes in where the video leaves.
+                                    MiniPlayerAnchor.playerVideo != null -> videoGone(p)
+                                    else -> 1f
+                                }
                             shape = cornerShape
                             clip = true
                         },
             )
         }
+        val video = MiniPlayerAnchor.playerVideo
+        if (video != null && from != null) {
+            TravellingVideo(video, from, fromCorner, progress)
+        }
     }
+}
+
+/** The player's video on its way to or from the mini player's cover, its middle kept as the shape changes. */
+@Composable
+private fun TravellingVideo(
+    video: TravelVideo,
+    to: Rect,
+    toCorner: Float,
+    progress: () -> Float,
+) {
+    val shape =
+        remember(to, toCorner) {
+            RoundedCornerShape(ProgressCornerSize { lerp(0f, toCorner * minOf(to.width, to.height), progress()) })
+        }
+    Box(
+        Modifier
+            .layout { measurable, constraints ->
+                val r = lerp(video.bounds, to, progress())
+                val placeable =
+                    measurable.measure(
+                        Constraints.fixed(r.width.roundToInt().coerceAtLeast(1), r.height.roundToInt().coerceAtLeast(1)),
+                    )
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    placeable.place(r.left.roundToInt(), r.top.roundToInt())
+                }
+            }.graphicsLayer {
+                val p = progress()
+                alpha = if (p >= 1f || p <= 0f) 0f else 1f - videoGone(p)
+                this.shape = shape
+                clip = true
+            }.drawBehind {
+                // Read, so this is drawn again for each frame.
+                video.mirror.frames
+                val layer = video.mirror.layer
+                val picture = layer.size
+                if (picture.width <= 0 || picture.height <= 0) return@drawBehind
+                val fill = maxOf(size.width / picture.width, size.height / picture.height)
+                withTransform({
+                    translate((size.width - picture.width * fill) / 2f, (size.height - picture.height * fill) / 2f)
+                    scale(fill, fill, Offset.Zero)
+                }) { drawLayer(layer) }
+            },
+    )
 }
 
 /**
@@ -418,14 +493,15 @@ private fun GlassFrame(
     )
 }
 
-// A corner radius read when the shape is drawn, so it follows the frame without recomposing.
+// A corner radius read when the shape is drawn, so it follows the frame without recomposing. Never below
+// zero, which Compose crashes on: the spring can land a hair past fully open.
 private class ProgressCornerSize(
     private val radius: () -> Float,
 ) : CornerSize {
     override fun toPx(
         shapeSize: Size,
         density: Density,
-    ): Float = radius()
+    ): Float = radius().coerceAtLeast(0f)
 }
 
 /** The bar's own contents, at the top-left of the growing frame, fading out as it grows. */

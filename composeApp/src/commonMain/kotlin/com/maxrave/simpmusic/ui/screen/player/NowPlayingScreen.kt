@@ -131,6 +131,8 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.abs
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.maxrave.simpmusic.expect.ui.WatchPhoneTilt
+import com.maxrave.common.Config.MUSIC_VIDEO_PLAYER
 
 private const val TAG = "NowPlayingScreen"
 
@@ -215,6 +217,8 @@ fun NowPlayingScreenContent(
     val formatState by sharedViewModel.format.collectAsStateWithLifecycle(initialValue = null)
 
     val shouldShowVideo by sharedViewModel.getVideo.collectAsStateWithLifecycle()
+    // Fork: only while Nhạc Nhẽo shows it; see MusicVideos.
+    val musicVideoShown by sharedViewModel.musicVideos.shown.collectAsStateWithLifecycle()
     val translatedVoteState by sharedViewModel.translatedVoteState.collectAsStateWithLifecycle()
     val lyricsVoteState by sharedViewModel.lyricsVoteState.collectAsStateWithLifecycle()
     val isUserLoggedIn by sharedViewModel
@@ -679,7 +683,7 @@ fun NowPlayingScreenContent(
             dismissIcon = dismissIcon,
             audioQualityLabel = formatState.toAudioQualityLabel(),
             lyricsOffsetMs = lyricsOffsetMs.toLong(),
-            videoAspectRatio = rememberVideoAspectRatio(MAIN_PLAYER) ?: 16f / 9,
+            videoAspectRatio = rememberVideoAspectRatio(if (musicVideoShown != null) MUSIC_VIDEO_PLAYER else MAIN_PLAYER) ?: 16f / 9,
             videoId = commentsVideoId,
         )
     val actions =
@@ -764,6 +768,25 @@ fun NowPlayingScreenContent(
             },
             onQueueItemMore = { index, track -> queueMoreFor = index to track },
         )
+
+    // Fork: laying the phone on its side while a video plays opens it full screen, as its button does.
+    val playerShowsVideo by sharedViewModel.playerShowsVideo.collectAsStateWithLifecycle()
+    WatchPhoneTilt(
+        enabled =
+            getPlatform() == Platform.Android &&
+                isExpanded &&
+                controllerState.isPlaying &&
+                (
+                    musicVideoShown != null ||
+                        screenDataState.isVideo &&
+                        shouldShowVideo &&
+                        // Nhạc Nhẽo has a switch between the song's cover, live or still, and its video.
+                        if (nowPlayingStyle == NOW_PLAYING_STYLE_NHAC_NHEO) playerShowsVideo else screenDataState.canvasData == null
+                ) &&
+                // An upright video has nothing to gain on its side.
+                state.videoAspectRatio >= 1f,
+        onSideways = { actions.onEnterFullscreenVideo() },
+    )
 
     // Below `state`/`actions`: the landscape lyrics layout renders the current style's own track row
     // and playback controls, so it takes the same contract the style content does.

@@ -530,7 +530,7 @@ private fun SourceRow(
 }
 
 @Composable
-private fun OptionRow(
+internal fun OptionRow(
     icon: ImageVector,
     title: String,
     colors: SurfaceDarkColors,

@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen
 
+import com.maxrave.simpmusic.ui.screen.player.video.KeepMusicVideoReady
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -219,6 +220,8 @@ fun MiniPlayer(
     val luminance = rememberGlassLuminance(layer, enabled = useGlassSurface && isVisible)
     // Fork: the in-window player's glass frame grows out of this bar at its brightness.
     LaunchedEffect(luminance, isVisible) { if (isVisible) MiniPlayerAnchor.glassLuminance = luminance }
+    // In video mode the video stays loaded behind the bar, so pulling the player up shows it at once.
+    KeepMusicVideoReady(sharedViewModel.musicVideos, enabled = isVisible)
 
     val isDarkTheme = LocalIsDarkTheme.current
     val textColor by animateColorAsState(

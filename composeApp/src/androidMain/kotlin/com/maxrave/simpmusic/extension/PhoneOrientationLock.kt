@@ -29,12 +29,27 @@ private fun Activity.screenDiagonalInches(): Float {
 /**
  * Fork: phone-sized screens stay in portrait. Called again on every configuration change, so a Fold is
  * locked on its cover screen and free once opened. A large screen only drops the portrait lock and
- * keeps any other request, which is fullscreen video asking for landscape.
+ * keeps any other request. While the full-screen video holds an orientation ([holdOrientation]) that
+ * one wins, on a phone too.
  */
 fun Activity.applyPhoneOrientationLock() {
+    heldOrientation?.let {
+        requestedOrientation = it
+        return
+    }
     if (isPhoneSizedScreen) {
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     } else if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
+}
+
+// What the full-screen video asked for, or null while it is closed.
+private var heldOrientation: Int? = null
+
+/** Holds the window at [orientation] until called with null, which brings the usual rule back. */
+fun Activity.holdOrientation(orientation: Int?) {
+    heldOrientation = orientation
+    if (orientation == null) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    applyPhoneOrientationLock()
 }

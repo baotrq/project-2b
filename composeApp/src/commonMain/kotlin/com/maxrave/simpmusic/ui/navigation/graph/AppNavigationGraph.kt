@@ -2,6 +2,7 @@ package com.maxrave.simpmusic.ui.navigation.graph
 
 import androidx.navigation.toRoute
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -18,6 +19,8 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.WrappedDestination
@@ -33,6 +36,8 @@ import com.maxrave.simpmusic.ui.screen.library.LibraryScreen
 import com.maxrave.simpmusic.ui.screen.library.MixForYouScreen
 import com.maxrave.simpmusic.ui.screen.other.SearchScreen
 import com.maxrave.simpmusic.ui.screen.player.FullscreenPlayer
+
+private const val FULLSCREEN_FADE_MS = 160
 
 internal inline fun <reified T : Any> NavGraphBuilder.screen(
     crossinline content: @Composable (NavBackStackEntry) -> Unit,
@@ -139,7 +144,14 @@ fun AppNavigationGraph(
                 )
             }
         }
-        screen<FullscreenDestination> {
+        // Fork: on Android the phone turns as this opens and closes, so a page sliding by would only add to it.
+        val turns = getPlatform() == Platform.Android
+        composable<FullscreenDestination>(
+            enterTransition = { if (turns) fadeIn(tween(FULLSCREEN_FADE_MS)) else null },
+            exitTransition = { if (turns) fadeOut(tween(FULLSCREEN_FADE_MS)) else null },
+            popEnterTransition = { if (turns) fadeIn(tween(FULLSCREEN_FADE_MS)) else null },
+            popExitTransition = { if (turns) fadeOut(tween(FULLSCREEN_FADE_MS)) else null },
+        ) {
             ForceDarkContent {
                 FullscreenPlayer(
                     navController,

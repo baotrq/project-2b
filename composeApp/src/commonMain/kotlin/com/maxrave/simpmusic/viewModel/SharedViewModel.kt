@@ -171,11 +171,14 @@ import com.maxrave.ktorext.network.AppNetwork
 import com.maxrave.simpmusic.utils.SmallerArtwork
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.delay
+import com.maxrave.simpmusic.ui.screen.player.video.MusicVideos
 
 // DataStore key for the kotlin-footguns star prompt. Cleared on every version bump,
 // so the ask comes back after an update - same policy as OPEN_APP_TIME.
 const val FOOTGUNS_STAR_KEY = "footguns_starred"
 private const val PLAYER_VIDEO_TALL_KEY = "nhacnheo_video_tall"
+private const val PLAYER_SHOWS_VIDEO_KEY = "player_shows_video"
+private const val FULLSCREEN_VIDEO_WHOLE_KEY = "fullscreen_video_whole"
 
 // Bump when the translation prompt changes; see aiTranslationCacheKey.
 private const val AI_TRANSLATION_PROMPT_VERSION = "#p2"
@@ -347,15 +350,27 @@ class SharedViewModel(
     private val _getVideo: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val getVideo: StateFlow<Boolean> = _getVideo
 
-    // Fork: the Song / Video switch on the Apple Music player. Song by default: a music video plays
-    // with its cover until the listener picks Video, and that pick then holds for every following
-    // track until the app is next started. Held here rather than in the player screen so closing
-    // and reopening the player keeps it.
+    // Fork: the Song / Video switch on the player. Song by default: a song plays with its cover until the
+    // listener picks Video, and the last pick then holds for every following track, across launches too.
     private val _playerShowsVideo = MutableStateFlow(false)
     val playerShowsVideo: StateFlow<Boolean> = _playerShowsVideo.asStateFlow()
 
     fun setPlayerShowsVideo(showVideo: Boolean) {
         _playerShowsVideo.value = showVideo
+        viewModelScope.launch { dataStoreManager.putString(PLAYER_SHOWS_VIDEO_KEY, showVideo.toString()) }
+    }
+
+    // Fork: the music video of the song playing, shown in step with it.
+    val musicVideos: MusicVideos by lazy {
+        MusicVideos(
+            scope = viewModelScope,
+            nowPlaying = nowPlayingState,
+            screen = nowPlayingScreenData,
+            showsVideo = playerShowsVideo,
+            repository = getKoin().get(),
+            dataStoreManager = dataStoreManager,
+            player = getKoin().getOrNull(),
+        )
     }
 
     // Fork: how Nhạc Nhẽo shows a music video, tall and cropped (the default) or small and whole.
@@ -366,6 +381,15 @@ class SharedViewModel(
     fun setPlayerVideoTall(tall: Boolean) {
         _playerVideoTall.value = tall
         viewModelScope.launch { dataStoreManager.putString(PLAYER_VIDEO_TALL_KEY, tall.toString()) }
+    }
+
+    // Fork: the full-screen video fills the screen (the default) or shows the whole picture. Kept the same way.
+    private val _fullscreenVideoWhole = MutableStateFlow(false)
+    val fullscreenVideoWhole: StateFlow<Boolean> = _fullscreenVideoWhole.asStateFlow()
+
+    fun setFullscreenVideoWhole(whole: Boolean) {
+        _fullscreenVideoWhole.value = whole
+        viewModelScope.launch { dataStoreManager.putString(FULLSCREEN_VIDEO_WHOLE_KEY, whole.toString()) }
     }
 
     private var _timeline =
@@ -627,7 +651,9 @@ class SharedViewModel(
 
     init {
         viewModelScope.launch {
+            if (dataStoreManager.getString(PLAYER_SHOWS_VIDEO_KEY).first() == "true") _playerShowsVideo.value = true
             if (dataStoreManager.getString(PLAYER_VIDEO_TALL_KEY).first() == "false") _playerVideoTall.value = false
+            if (dataStoreManager.getString(FULLSCREEN_VIDEO_WHOLE_KEY).first() == "true") _fullscreenVideoWhole.value = true
         }
         startUsageStatistics()
         if (getPlatform() == Platform.Desktop) {

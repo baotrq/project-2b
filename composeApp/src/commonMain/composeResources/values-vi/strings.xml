@@ -1576,4 +1576,17 @@
     <string name="blocked_songs_and_artists">Bài hát và nghệ sĩ đã chặn</string>
     <string name="blocked_none">Chưa chặn gì</string>
     <string name="blocked_empty">Chặn bài hát hoặc nghệ sĩ từ menu của bất kỳ bài hát nào</string>
+    <string name="video_exit_full_screen">Thoát toàn màn hình</string>
+    <string name="video_fill_screen">Lấp đầy màn hình</string>
+    <string name="video_show_whole">Hiện cả video</string>
+    <string name="video_hide_lyrics">Ẩn lời bài hát</string>
+    <string name="video_show_lyrics">Hiện lời bài hát</string>
+    <string name="video_more">Thêm</string>
+    <string name="video_next">Tiếp theo</string>
+    <string name="video_previous">Trước đó</string>
+    <string name="video_play_pause">Phát hoặc tạm dừng</string>
+    <string name="music_video_automatic_description">Tự tìm video chính thức của bài này</string>
+    <string name="music_video_none">Không có video</string>
+    <string name="music_video_search">Tìm video khác</string>
+    <string name="music_video_search_failed">Không tìm được. Kiểm tra lại kết nối mạng.</string>
 </resources>

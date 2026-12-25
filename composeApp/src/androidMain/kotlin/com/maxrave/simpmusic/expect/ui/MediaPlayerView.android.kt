@@ -21,6 +21,7 @@ actual fun MediaPlayerView(
     modifier: Modifier,
     cropToBounds: Boolean,
     onFirstFrame: () -> Unit,
+    drawnInWindow: Boolean,
 ) {
     MediaPlayerView(
         modifier = modifier,
@@ -30,6 +31,7 @@ actual fun MediaPlayerView(
         screenSize = getScreenSizeInfo(),
         cropToBounds = cropToBounds,
         onFirstFrame = onFirstFrame,
+        drawnInWindow = drawnInWindow,
     )
 }
 
@@ -51,6 +53,8 @@ actual fun MediaPlayerViewWithSubtitle(
     mainTextStyle: TextStyle,
     translatedTextStyle: TextStyle,
     cropToFill: Boolean,
+    onFrame: ((pixels: IntArray, width: Int, height: Int) -> Unit)?,
+    drawnInWindow: Boolean,
 ) {
     MediaPlayerViewWithSubtitle(
         playerName = playerName,
@@ -67,5 +71,7 @@ actual fun MediaPlayerViewWithSubtitle(
         mainTextStyle = typo().bodyLarge,
         translatedTextStyle = typo().bodyMedium,
         cropToFill = cropToFill,
+        onFrame = onFrame,
+        drawnInWindow = drawnInWindow,
     )
 }

@@ -16,6 +16,7 @@ actual fun MediaPlayerView(
     modifier: Modifier,
     cropToBounds: Boolean,
     onFirstFrame: () -> Unit,
+    drawnInWindow: Boolean,
 ) {
     MediaPlayerViewWithUrl(
         url = url,
@@ -42,6 +43,8 @@ actual fun MediaPlayerViewWithSubtitle(
     mainTextStyle: TextStyle,
     translatedTextStyle: TextStyle,
     cropToFill: Boolean,
+    onFrame: ((pixels: IntArray, width: Int, height: Int) -> Unit)?,
+    drawnInWindow: Boolean,
 ) {
     MediaPlayerViewWithSubtitleJvm(
         playerName = playerName,

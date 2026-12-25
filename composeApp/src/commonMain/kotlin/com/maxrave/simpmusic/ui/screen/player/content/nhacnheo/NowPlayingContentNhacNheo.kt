@@ -1,5 +1,8 @@
 package com.maxrave.simpmusic.ui.screen.player.content.nhacnheo
 
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.toSize
+import com.maxrave.simpmusic.ui.component.TravelVideo
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.ui.screen.player.content.*
 import com.maxrave.simpmusic.ui.screen.player.content.applemusic.*
@@ -39,6 +42,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.systemBars
@@ -63,6 +67,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberUpdatedState
 import com.maxrave.simpmusic.ui.component.MiniPlayerAnchor
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.draw.drawWithContent
@@ -135,6 +141,9 @@ import com.maxrave.simpmusic.ui.screen.player.content.applemusic.AppleMusicMeshB
 import com.maxrave.simpmusic.ui.screen.player.content.applemusic.AppleMusicOutputSheet
 import com.maxrave.simpmusic.ui.screen.player.content.applemusic.displayName
 import com.maxrave.simpmusic.ui.screen.player.content.applemusic.rememberAppleMusicMesh
+import com.maxrave.simpmusic.ui.screen.player.video.VideoAmbientBackdrop
+import com.maxrave.simpmusic.ui.screen.player.video.VideoBars
+import com.maxrave.simpmusic.ui.screen.player.video.rememberVideoAmbient
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.NowPlayingScreenData
@@ -148,6 +157,17 @@ import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.video_show_small
 import simpmusic.composeapp.generated.resources.video_show_tall
+import com.maxrave.simpmusic.ui.screen.player.video.VideoMirror
+import com.maxrave.simpmusic.ui.screen.player.video.VideoMirrorBackdrop
+import com.maxrave.simpmusic.ui.screen.player.video.MIRROR_FADE_FRACTION
+import com.maxrave.simpmusic.ui.screen.player.video.mirroredBy
+import com.maxrave.simpmusic.ui.screen.player.video.rememberMirrorVeil
+import com.maxrave.simpmusic.ui.screen.player.video.rememberVideoMirror
+import com.maxrave.simpmusic.expect.ui.isLyricsBlurSupported
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.key
+import com.maxrave.common.Config.MUSIC_VIDEO_PLAYER
+import com.maxrave.simpmusic.ui.screen.player.video.WatchMusicVideo
 
 /**
  * The Apple Music Now Playing style: a style-internal dock (Lyrics · [Output | Listen Together] ·
@@ -289,25 +309,35 @@ fun NowPlayingContentNhacNheo(
     // Only a Spotify canvas takes the whole page now; Apple Music's animated artwork plays in the
     // artwork's own frame (see AppleMusicMainView), so it neither blacks the page out nor hides the
     // controls.
-    val fullscreenCanvas = state.screenData.canvasData?.let { !it.isAnimatedArtwork() } == true
-
-    // Fork: YouTube Music's Song / Video switch, for a track that is a music video and is playing
-    // with its picture (the watch-video setting). "Song" just stops SHOWING the video — the cover
-    // comes back, the sound carries on from the same spot untouched — so the switch is instant both
-    // ways. Song is the default; a pick holds for the following tracks until the app is restarted
+    // Fork: YouTube Music's Song / Video switch, for a track that is a music video and is playing with its
+    // picture (the watch-video setting), and for a song whose music video was found (MusicVideos), which
+    // then plays silent beside it. "Song" just stops SHOWING the video: the cover, live or still, comes
+    // back and the sound carries on untouched. Song is the default; the last pick holds
     // (SharedViewModel.playerShowsVideo).
     val playerShowsVideo by sharedViewModel.playerShowsVideo.collectAsStateWithLifecycle()
     val preferSong = !playerShowsVideo
-    val hasVideoVersion = state.screenData.canvasData == null && state.screenData.isVideo && state.shouldShowVideo
-    val showVideo = state.shouldShowVideo && !preferSong
+    WatchMusicVideo(sharedViewModel.musicVideos, enabled = !state.castState.isRemote)
+    val musicVideo by sharedViewModel.musicVideos.state.collectAsStateWithLifecycle()
+    val musicVideoShown by sharedViewModel.musicVideos.shown.collectAsStateWithLifecycle()
+    val hasMusicVideo = musicVideo.videoId != null && musicVideo.songId == state.videoId && !state.castState.isRemote
+    val hasOwnVideo = state.screenData.isVideo && state.shouldShowVideo
+    // The player whose picture the page shows, null for the cover. A music video waits until it has loaded.
+    val videoPlayer =
+        when {
+            preferSong -> null
+            hasOwnVideo -> MAIN_PLAYER
+            hasMusicVideo && musicVideoShown != null -> MUSIC_VIDEO_PLAYER
+            else -> null
+        }
+    val fullscreenCanvas = videoPlayer == null && state.screenData.canvasData?.let { !it.isAnimatedArtwork() } == true
     // Fork: a video fills the page down to the title, its middle kept and its sides cut, until the
     // listener asks for the small whole one. A phone's page only: a tablet's or Desktop's panel is wide.
     val videoTallChosen by sharedViewModel.playerVideoTall.collectAsStateWithLifecycle()
     val canBeTall = getPlatform() == Platform.Android && !LocalDesktopShell.current
-    val showVersionSwitch = hasVideoVersion && !fullscreenCanvas
+    val showVersionSwitch = hasOwnVideo || hasMusicVideo
     val showCanvasBackdrop =
         viewState == AppleMusicView.MAIN &&
-            (fullscreenCanvas || (state.screenData.canvasData == null && state.screenData.isVideo && showVideo))
+            (fullscreenCanvas || videoPlayer != null)
 
     val deviceVolumeController = rememberDeviceVolumeController()
     val typography = rememberAppleMusicTypography()
@@ -382,7 +412,8 @@ fun NowPlayingContentNhacNheo(
                 onOpenOutput = openOutput,
                 panelDrag = panelDrag,
                 onPanelDragStart = { if (panelView == null) panelView = AppleMusicView.LYRICS },
-                showVideo = showVideo,
+                videoPlayer = videoPlayer,
+                videoKey = if (videoPlayer == MUSIC_VIDEO_PLAYER) musicVideoShown else state.videoId,
                 videoTall = canBeTall && videoTallChosen,
                 onVideoTallChange = { tall: Boolean -> sharedViewModel.setPlayerVideoTall(tall) }.takeIf { canBeTall },
                 // The switch sits inside the top bar now, so it takes no room of its own.
@@ -540,6 +571,7 @@ fun NowPlayingContentNhacNheo(
         ) {
             AppleMusicVersionSwitch(
                 videoSelected = !preferSong,
+                loading = !preferSong && videoPlayer == null,
                 onSelect = { video -> sharedViewModel.setPlayerShowsVideo(video) },
             )
         }
@@ -587,9 +619,9 @@ private fun AppleMusicMainView(
     onOpenOutput: () -> Unit,
     panelDrag: AppleMusicPanelDrag,
     onPanelDragStart: () -> Unit,
-    // Fork: whether a music video shows its picture (the Song / Video switch), and the room the
-    // switch takes under the top chrome while it is up.
-    showVideo: Boolean,
+    // Fork: the player whose picture shows, null for the cover (the Song / Video switch), and the video's id.
+    videoPlayer: String?,
+    videoKey: String?,
     // Fork: tall and cropped, or small and whole; null change = this window only has the small one.
     videoTall: Boolean,
     onVideoTallChange: ((Boolean) -> Unit)?,
@@ -598,10 +630,10 @@ private fun AppleMusicMainView(
     val localDensity = LocalDensity.current
     val isRepeatOne = state.controllerState.repeatState is RepeatState.One
 
-    val canvasData = state.screenData.canvasData
+    val canvasData = state.screenData.canvasData.takeIf { videoPlayer == null }
     val animatedArtwork = canvasData?.takeIf { it.isAnimatedArtwork() }
     val fullscreenCanvas = canvasData != null && animatedArtwork == null
-    val isVideoBackdrop = canvasData == null && state.screenData.isVideo && showVideo
+    val isVideoBackdrop = videoPlayer != null
 
     // Same fade/half-blended-frame fix M3E uses: fast fade-in, relaxed fade-out. Only a fullscreen
     // canvas ever hides the controls — every other artwork sits above them, not behind them.
@@ -686,6 +718,24 @@ private fun AppleMusicMainView(
         )
         val tallVideoPage = isVideoBackdrop && tallness > 0f
         val tallVideoHeight = (maxHeight - bottomContentHeightDp.dp).coerceAtLeast(1.dp)
+        // Fork: around a playing video the page takes its colours from the picture itself, following it
+        // from scene to scene (VideoAmbient). The bounds are the video's own, reported by its page.
+        var videoTop by remember { mutableFloatStateOf(0f) }
+        var videoBottom by remember { mutableFloatStateOf(0.5f) }
+        // Fork: the page under a moving picture is that picture, mirrored and blurred (VideoMirror); where
+        // that cannot be drawn, its colours stand in for it.
+        val mirrors = getPlatform() == Platform.Android && isLyricsBlurSupported() && !LocalDesktopShell.current
+        val videoMirror = rememberVideoMirror()
+        val clipMirror = rememberVideoMirror()
+        val clipVeil = rememberMirrorVeil(clipStill.takeIf { mirrors })
+        val videoAmbient =
+            rememberVideoAmbient(
+                video = videoKey,
+                active = isVideoBackdrop && onVideoTallChange != null,
+                playing = state.controllerState.isPlaying,
+                top = { videoTop }.takeIf { !mirrors },
+                bottom = { videoBottom }.takeIf { !mirrors },
+            )
         val pageAlpha = if (tallVideoPage) tallness else 1f
         val mesh =
             if (meshPage || tallVideoPage) {
@@ -749,6 +799,43 @@ private fun AppleMusicMainView(
             )
         }
 
+        val videoLit by remember { derivedStateOf { (videoAmbient.page != null || videoAmbient.veil != null) && playerSettled } }
+        val videoLight by animateFloatAsState(
+            targetValue = if (videoLit) 1f else 0f,
+            animationSpec = tween(if (videoLit) VIDEO_LIGHT_IN_MS else VIDEO_LIGHT_OUT_MS),
+            label = "nhacNheoVideoLight",
+        )
+        if (videoLight > 0f) {
+            if (mirrors) {
+                VideoMirrorBackdrop(
+                    mirror = videoMirror,
+                    top = { videoTop },
+                    bottom = { videoBottom },
+                    veil = videoAmbient.veil ?: Color.Black,
+                    modifier = Modifier.alpha(videoLight),
+                )
+            } else {
+                VideoAmbientBackdrop(videoAmbient, Modifier.alpha(videoLight))
+            }
+        }
+        // The animated artwork's page, the same way, once its still has said how tall it is.
+        val clipShown = mirrors && meshPage && animatedArtwork != null && clipFrameHeight > 0.dp && playerSettled
+        val clipLight by animateFloatAsState(
+            targetValue = if (clipShown) 1f else 0f,
+            animationSpec = tween(if (clipShown) VIDEO_LIGHT_IN_MS else VIDEO_LIGHT_OUT_MS),
+            label = "nhacNheoClipLight",
+        )
+        if (clipLight > 0f) {
+            val clipBottom = clipFrameHeight / maxHeight
+            VideoMirrorBackdrop(
+                mirror = clipMirror,
+                top = { 0f },
+                bottom = { clipBottom },
+                veil = clipVeil,
+                modifier = Modifier.alpha(clipLight),
+            )
+        }
+
         // The band under the status bar and the grabber, where a bright or busy sleeve drowns their
         // white glyphs: blurred (TopBandBlur, inside each page so it moves with it) and darkened
         // (the wash below). Android only — Desktop has neither, and its dismiss button is glass.
@@ -790,13 +877,21 @@ private fun AppleMusicMainView(
                 bottomContentHeightDp = bottomContentHeightDp,
                 fullscreenCanvas = fullscreenCanvas,
                 animatedArtwork = animatedArtwork,
-                isVideoBackdrop = isVideoBackdrop,
+                videoPlayer = videoPlayer,
                 videoTallness = tallness,
                 onVideoTallChange = onVideoTallChange,
                 showVideoOverlay = showVideoOverlay,
                 onToggleVideoOverlay = { showVideoOverlay = !showVideoOverlay },
                 showSubtitle = showSubtitle,
                 onToggleSubtitle = { showSubtitle = !showSubtitle },
+                onVideoBounds = { top, bottom ->
+                    videoTop = top
+                    videoBottom = bottom
+                },
+                onVideoFrame = videoAmbient::offer,
+                videoBars = videoAmbient.bars,
+                videoMirror = videoMirror.takeIf { mirrors },
+                clipMirror = clipMirror.takeIf { mirrors },
                 onCoverBitmap = { coverBitmap = it },
                 onClipStill = { still, height ->
                     clipStill = still
@@ -822,7 +917,7 @@ private fun AppleMusicMainView(
         // laid back OVER the clip's lower part instead — the same mesh at the same size and seam, so it
         // matches the page beneath it pixel for pixel — faded in over the stretch the cover dissolves
         // over, ending at the clip's bottom edge.
-        if (meshPage && animatedArtwork != null && clipFrameHeight > 0.dp) {
+        if (!mirrors && meshPage && animatedArtwork != null && clipFrameHeight > 0.dp) {
             AppleMusicMeshBackdrop(
                 mesh = mesh,
                 seam = meshSeam,
@@ -832,30 +927,28 @@ private fun AppleMusicMainView(
 
         // The same for a tall video, only once it is on screen: while the player still grows the page
         // shows the cover, which stands above where this fade begins to matter.
-        if (tallVideoPage) {
+        if (tallVideoPage && !mirrors) {
             val fadeIn by animateFloatAsState(
                 targetValue = if (playerSettled) 1f else 0f,
                 animationSpec = tween(if (playerSettled) 250 else 0),
                 label = "nhacNheoVideoFade",
             )
-            AppleMusicMeshBackdrop(
-                mesh = mesh,
-                seam = meshSeam,
-                modifier =
-                    Modifier
-                        .alpha(fadeIn * tallness)
-                        .appleMusicFadeBetween(
-                            transparentAt = tallVideoHeight * (1f - TALL_VIDEO_FADE_FRACTION),
-                            opaqueAt = tallVideoHeight,
-                        ),
-            )
+            val videoFade =
+                Modifier
+                    .alpha(fadeIn * tallness)
+                    .appleMusicFadeBetween(
+                        transparentAt = tallVideoHeight * (1f - TALL_VIDEO_FADE_FRACTION),
+                        opaqueAt = tallVideoHeight,
+                    )
+            if (videoLight < 1f) AppleMusicMeshBackdrop(mesh = mesh, seam = meshSeam, modifier = videoFade)
+            if (videoLight > 0f) VideoAmbientBackdrop(videoAmbient, Modifier.alpha(videoLight).then(videoFade))
         }
 
         // The wash under the status bar: as dark as the sleeve's own top band is bright, 16%–65%,
         // so a dark cover is left almost untouched and a bright one still carries white icons.
         if (topBand > 0.dp) {
             val topWashAlpha by animateFloatAsState(
-                targetValue = TOP_WASH_MIN_ALPHA + (TOP_WASH_MAX_ALPHA - TOP_WASH_MIN_ALPHA) * (mesh?.topLuminance ?: 1f),
+                targetValue = TOP_WASH_MIN_ALPHA + (TOP_WASH_MAX_ALPHA - TOP_WASH_MIN_ALPHA) * (if (videoLit) videoAmbient.topLuma else mesh?.topLuminance ?: 1f),
                 animationSpec = tween(TOP_WASH_FADE_MS),
                 label = "appleMusicTopWash",
             )
@@ -1150,6 +1243,8 @@ private fun AppleMusicMainView(
 internal fun AppleMusicVersionSwitch(
     videoSelected: Boolean,
     onSelect: (video: Boolean) -> Unit,
+    // The video was asked for and is still on its way.
+    loading: Boolean = false,
 ) {
     val highlightOffset by animateDpAsState(
         targetValue = if (videoSelected) VERSION_SWITCH_SEGMENT_WIDTH else 0.dp,
@@ -1182,11 +1277,18 @@ internal fun AppleMusicVersionSwitch(
                             .clip(CircleShape)
                             .clickable { onSelect(video) },
                 ) {
+                    if (video && loading) {
+                        CircularProgressIndicator(
+                            color = Color.White.copy(alpha = 0.8f),
+                            strokeWidth = 1.5.dp,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
                     Icon(
                         imageVector = icon,
                         contentDescription = if (video) "Video" else "Song",
                         tint = Color.White.copy(alpha = if (video == videoSelected) 1f else 0.6f),
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(if (video && loading) 14.dp else 20.dp),
                     )
                 }
             }
@@ -1360,7 +1462,7 @@ private fun AppleMusicArtworkPage(
     bottomContentHeightDp: Int,
     fullscreenCanvas: Boolean,
     animatedArtwork: NowPlayingScreenData.CanvasData?,
-    isVideoBackdrop: Boolean,
+    videoPlayer: String?,
     // 0 = the small whole video, 1 = tall and cropped; between them while it changes.
     videoTallness: Float,
     onVideoTallChange: ((Boolean) -> Unit)?,
@@ -1368,6 +1470,14 @@ private fun AppleMusicArtworkPage(
     onToggleVideoOverlay: () -> Unit,
     showSubtitle: Boolean,
     onToggleSubtitle: () -> Unit,
+    // Where the video stands, top and bottom as shares of the page, and each frame read off it with the
+    // share of its width on show.
+    onVideoBounds: (top: Float, bottom: Float) -> Unit,
+    onVideoFrame: (pixels: IntArray, width: Int, height: Int, visible: Float, skipBars: Boolean) -> Unit,
+    videoBars: VideoBars,
+    // What the page under each is drawn from; null where the page cannot mirror them.
+    videoMirror: VideoMirror?,
+    clipMirror: VideoMirror?,
     onCoverBitmap: (ImageBitmap) -> Unit,
     onClipStill: (ImageBitmap?, Dp) -> Unit,
     // 0 while the player is growing out of the mini player, rising to 1 once it is open.
@@ -1375,11 +1485,14 @@ private fun AppleMusicArtworkPage(
 ) {
     val pageTrack = state.artworkQueue.getOrNull(page)
     val isCurrentPage = page == state.currentOrderIndex
+    val isVideoBackdrop = videoPlayer != null
     // Fork: a video surface ignores the in-window player's clip and fade, so while the player grows
     // out of the mini player or shrinks back into it the page shows the still cover; the canvas,
     // video or animated artwork starts once the player is fully open.
     val playerSettled by remember { derivedStateOf { (MiniPlayerAnchor.progress?.invoke() ?: 0f) == 0f } }
-    val pageShowsFullscreen = isCurrentPage && (fullscreenCanvas || isVideoBackdrop) && playerSettled
+    // A video drawn in the window moves with the player; a canvas, or a video on a surface of its own, waits.
+    val videoMoves = isVideoBackdrop && videoMirror != null
+    val pageShowsFullscreen = isCurrentPage && (fullscreenCanvas || isVideoBackdrop) && (playerSettled || videoMoves)
     val pageShowsClip = isCurrentPage && animatedArtwork != null && playerSettled
     // How much of the artwork dissolves into the page: 42% of the frame, on a smoothstep curve
     // (appleMusicVerticalFadeEdges), so there is no line where the fade starts.
@@ -1486,6 +1599,7 @@ private fun AppleMusicArtworkPage(
                     topBandSolid = topBandSolid,
                     topBand = topBand,
                     alpha = clipAlpha,
+                    mirror = clipMirror,
                     onStill = { still, height ->
                         clipReady = true
                         onClipStill(still, height)
@@ -1493,7 +1607,8 @@ private fun AppleMusicArtworkPage(
                 )
             }
             if (pageShowsFullscreen) {
-                if (isVideoBackdrop) {
+                if (videoPlayer != null) {
+                    DisposableEffect(Unit) { onDispose { MiniPlayerAnchor.playerVideo = null } }
                     // Centre the video in the region ABOVE the controls (top → cluster), not in
                     // the whole screen: screen-centred, half of a 16:9 video sat behind the
                     // control cluster and its subtitles landed on the dock.
@@ -1531,6 +1646,15 @@ private fun AppleMusicArtworkPage(
                         val frameWidth = lerp(smallHeight * ratio, maxWidth, videoTallness)
                         val frameTop = lerp(smallTop, 0.dp, videoTallness)
                         val isTall = videoTallness > 0.5f
+                        val pageHeight = maxHeight + bottomContentHeightDp.dp
+                        SideEffect { onVideoBounds(frameTop / pageHeight, (frameTop + frameHeight) / pageHeight) }
+                        // Fork: black bars baked into the video are zoomed past when it is tall. What hangs
+                        // over is above the screen's top and under the page's own colours below.
+                        val barsY by animateFloatAsState(videoBars.insets.y, tween(VIDEO_RESIZE_MS), label = "nhacNheoVideoBars")
+                        val zoomedHeight = frameHeight / (1f - 2f * barsY * videoTallness)
+                        val shownShare = (frameWidth / zoomedHeight.coerceAtLeast(1.dp) / ratio).coerceIn(0.1f, 1f)
+                        val latestShownShare by rememberUpdatedState(shownShare)
+                        val latestIsTall by rememberUpdatedState(isTall)
                         // THE VIDEO FRAME. Everything over-video — the surface, the subtitle and
                         // the whole control overlay — is anchored to THIS box, so the fullscreen
                         // button sits on the video's own top-right corner and the subtitle button
@@ -1543,6 +1667,18 @@ private fun AppleMusicArtworkPage(
                                     .align(Alignment.TopCenter)
                                     .padding(top = frameTop)
                                     .size(width = frameWidth, height = frameHeight)
+                                    // Where it stands, for it to travel to the mini player from.
+                                    .onGloballyPositioned { coordinates ->
+                                        if (videoMirror != null) {
+                                            MiniPlayerAnchor.playerVideo =
+                                                TravelVideo(videoMirror, Rect(coordinates.positionInRoot(), coordinates.size.toSize()))
+                                        }
+                                    }.graphicsLayer {
+                                        // The travelling copy stands in while the player moves. Not quite
+                                        // gone, or there would be no picture for it to copy.
+                                        val moving = videoMirror != null && (MiniPlayerAnchor.progress?.invoke() ?: 0f) > 0f
+                                        alpha = if (moving) 0.001f else 1f
+                                    }
                                     // A vertical video stands clear of the screen edges, so it is rounded
                                     // like a card; wide ones run edge to edge and stay square.
                                     .then(
@@ -1553,15 +1689,37 @@ private fun AppleMusicArtworkPage(
                                         },
                                     ),
                         ) {
+                            Box(
+                                modifier =
+                                    Modifier.fillMaxSize().then(
+                                        if (videoMirror != null) {
+                                            Modifier.mirroredBy(
+                                                videoMirror,
+                                                bottomFade = SMALL_VIDEO_FADE_FRACTION + (MIRROR_FADE_FRACTION - SMALL_VIDEO_FADE_FRACTION) * videoTallness,
+                                                topFade = SMALL_VIDEO_FADE_FRACTION * (1f - videoTallness),
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                            ) {
+                            key(videoPlayer) {
                             MediaPlayerViewWithSubtitle(
-                                playerName = MAIN_PLAYER,
+                                playerName = videoPlayer,
+                                drawnInWindow = videoMirror != null,
                                 // fillMaxWidth, never fillMaxSize: a free height lets the surface's
                                 // own aspect ratio apply, which is what stops it being stretched.
                                 // Cropped, the video fills this frame instead.
                                 modifier =
-                                    (if (onVideoTallChange != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                                    (if (onVideoTallChange != null) Modifier.fillMaxWidth().requiredHeight(zoomedHeight) else Modifier.fillMaxWidth())
                                         .align(Alignment.Center),
                                 cropToFill = onVideoTallChange != null,
+                                onFrame =
+                                    if (onVideoTallChange != null) {
+                                        { pixels, width, height -> onVideoFrame(pixels, width, height, latestShownShare, latestIsTall) }
+                                    } else {
+                                        null
+                                    },
                                 // Tall, the line being sung is already right under the video.
                                 shouldShowSubtitle = showSubtitle && !isTall,
                                 shouldPip = false,
@@ -1573,6 +1731,8 @@ private fun AppleMusicArtworkPage(
                                 mainTextStyle = typo().bodyLarge,
                                 translatedTextStyle = typo().bodyMedium,
                             )
+                            }
+                            }
 
                             // Classic/M3E's over-video controls, ported: fullscreen, ±5s, subtitles.
                             // A tap on the video toggles them; they auto-hide after 3s.
@@ -1585,7 +1745,14 @@ private fun AppleMusicArtworkPage(
                                         modifier =
                                             Modifier
                                                 .fillMaxSize()
-                                                .background(Color.Black.copy(alpha = 0.28f)),
+                                                // Gone by the edge that melts into the page, or it would end in a line.
+                                                .background(
+                                                    smoothScrimBrush(
+                                                        from = Color.Black.copy(alpha = 0.28f),
+                                                        to = Color.Black.copy(alpha = if (videoMirror != null && isTall) 0f else 0.28f),
+                                                        startFraction = 0.6f,
+                                                    ),
+                                                ),
                                     ) {
                                         Row(
                                             // A tall video starts at the very top, under the top bar.
@@ -1844,6 +2011,8 @@ private fun BoxScope.AnimatedArtworkFrame(
     topBand: Dp,
     alpha: Float,
     onStill: (ImageBitmap?, Dp) -> Unit,
+    // Set where the page is this clip mirrored: the clip then melts into it by its own lower edge.
+    mirror: VideoMirror? = null,
 ) {
     BoxWithConstraints(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
         var aspect by remember(canvas.url) { mutableFloatStateOf(DEFAULT_ANIMATED_ARTWORK_ASPECT) }
@@ -1869,6 +2038,7 @@ private fun BoxScope.AnimatedArtworkFrame(
                         .diskCacheKey(still)
                         .build()
                 }
+            Box(Modifier.fillMaxSize().then(if (mirror != null) Modifier.mirroredBy(mirror, bottomFade = MIRROR_FADE_FRACTION) else Modifier)) {
             stillRequest?.let { request ->
                 AsyncImage(
                     model = request,
@@ -1889,7 +2059,9 @@ private fun BoxScope.AnimatedArtworkFrame(
                 url = canvas.url,
                 cropToBounds = true,
                 modifier = Modifier.fillMaxSize(),
+                drawnInWindow = mirror != null,
             )
+            }
             // Nothing can blur the video surface itself, so its band is the still's, blurred: at 32dp
             // it is a wash of the clip's colours, which barely move in the strip under the status bar.
             stillRequest?.let { TopBandBlur(model = it, solidTo = topBandSolid, fadeTo = topBand) }
@@ -1967,6 +2139,13 @@ private val VIDEO_FRAME_BOTTOM_GAP = 16.dp
 // Fork: a tall video: how much of its lower end dissolves into the page, and how long it takes to
 // go between tall and small.
 private const val TALL_VIDEO_FADE_FRACTION = 0.3f
+
+// A small, whole video only loses the hard line at its edges.
+private const val SMALL_VIDEO_FADE_FRACTION = 0.03f
+
+// The page taking the video's light once its first frame is up, and giving it back.
+private const val VIDEO_LIGHT_IN_MS = 700
+private const val VIDEO_LIGHT_OUT_MS = 200
 private const val VIDEO_RESIZE_MS = 380
 
 // How much of the artwork-derived gradient sits over the frosted art. Enough to darken the page

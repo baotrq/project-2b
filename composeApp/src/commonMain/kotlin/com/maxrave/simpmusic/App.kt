@@ -154,6 +154,7 @@ import com.maxrave.simpmusic.expect.ui.ShellWindowInsets
 import com.maxrave.simpmusic.expect.ui.SyncWindowTitleBar
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import com.maxrave.simpmusic.expect.ui.isPhoneScreen
 import com.maxrave.simpmusic.ui.screen.player.content.DESKTOP_PLAYER_CLOSED
 import com.maxrave.simpmusic.ui.screen.player.content.DESKTOP_PLAYER_FULL
 import com.maxrave.simpmusic.ui.screen.player.content.DESKTOP_PLAYER_MOTION_MS
@@ -211,8 +212,11 @@ fun App(
     val navController = rememberNavController()
     // Fork: an Android window wide enough for the Windows layout, which is a tablet held sideways. The
     // capsule needs the width: below this a portrait tablet keeps the rail and the in-window player.
+    // A phone's window is that wide too while the full-screen video lies sideways, and the app under it
+    // must not turn into a tablet's for it.
+    val isPhone = isPhoneScreen()
     val isTabletShell =
-        getPlatform() == Platform.Android && windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_EXPANDED_LOWER_BOUND)
+        getPlatform() == Platform.Android && !isPhone && windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_EXPANDED_LOWER_BOUND)
     val isDesktopShell = getPlatform() == Platform.Desktop || isTabletShell
     val latestIsDesktopShell by rememberUpdatedState(isDesktopShell)
 
@@ -644,7 +648,7 @@ fun App(
     var isScrolledToTop by rememberSaveable {
         mutableStateOf(false)
     }
-    val isTablet = windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
+    val isTablet = !isPhone && windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = isTablet && currentOrientation() == Orientation.LANDSCAPE
     // Fork: Samsung DeX (see rememberDesktopModeScale), where the player is hosted in-window.
     val inDesktopMode = rememberDesktopModeScale() > 1f

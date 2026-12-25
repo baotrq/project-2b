@@ -34,7 +34,7 @@ import platform.Foundation.NSURL
 private val RICH_SYNC_TIMESTAMP_REGEX = Regex("""<\d{2}:\d{2}\.\d{2,3}>\s*""")
 
 @Composable
-actual fun MediaPlayerView(url: String, modifier: Modifier, cropToBounds: Boolean, onFirstFrame: () -> Unit) {
+actual fun MediaPlayerView(url: String, modifier: Modifier, cropToBounds: Boolean, onFirstFrame: () -> Unit, drawnInWindow: Boolean) {
     val player = remember(url) {
         // The clip is set below, once IosStreamRelay has said which URL to open.
         AVPlayer().apply {
@@ -107,7 +107,8 @@ actual fun rememberVideoAspectRatio(playerName: String): Float? {
 actual fun MediaPlayerViewWithSubtitle(modifier: Modifier, playerName: String, shouldPip: Boolean,
     shouldShowSubtitle: Boolean, shouldScaleDownSubtitle: Boolean, isInPipMode: Boolean,
     timelineState: TimeLine, lyricsData: Lyrics?, translatedLyricsData: Lyrics?,
-    mainTextStyle: TextStyle, translatedTextStyle: TextStyle, cropToFill: Boolean) {
+    mainTextStyle: TextStyle, translatedTextStyle: TextStyle, cropToFill: Boolean,
+    onFrame: ((pixels: IntArray, width: Int, height: Int) -> Unit)?, drawnInWindow: Boolean) {
     // Follows the deck a crossfade hands over to.
     val player by koinInject<AvPlayerAdapter>().currentPlayer.collectAsState()
     val offset by koinInject<DataStoreManager>().lyricsOffsetMs.collectAsState(0)

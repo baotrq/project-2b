@@ -1783,4 +1783,17 @@
     <string name="top_result">Top result</string>
     <string name="video_show_small">Small video</string>
     <string name="video_show_tall">Tall video</string>
+    <string name="video_exit_full_screen">Exit full screen</string>
+    <string name="video_fill_screen">Fill the screen</string>
+    <string name="video_show_whole">Show the whole video</string>
+    <string name="video_hide_lyrics">Hide lyrics</string>
+    <string name="video_show_lyrics">Show lyrics</string>
+    <string name="video_more">More</string>
+    <string name="video_next">Next</string>
+    <string name="video_previous">Previous</string>
+    <string name="video_play_pause">Play or pause</string>
+    <string name="music_video_automatic_description">Finds the official video for this song</string>
+    <string name="music_video_none">No video</string>
+    <string name="music_video_search">Search for a video</string>
+    <string name="music_video_search_failed">Couldn't search. Check your connection.</string>
 </resources>

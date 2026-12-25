@@ -361,6 +361,9 @@ import simpmusic.composeapp.generated.resources.your_youtube_cookie
 import simpmusic.composeapp.generated.resources.your_youtube_playlists
 import simpmusic.composeapp.generated.resources.youtube_url
 import kotlin.math.sqrt
+import com.maxrave.simpmusic.ui.icon.Movie
+import com.maxrave.simpmusic.ui.screen.player.video.MusicVideoSheet
+import simpmusic.composeapp.generated.resources.music_video
 
 // The options of SleepTimerBottomSheet that are not a number of minutes, beside the minute presets.
 private const val END_OF_SONG_PRESET = Int.MAX_VALUE
@@ -1498,6 +1501,7 @@ fun NowPlayingBottomSheet(
     /** Called with the videoId of the track this sheet shows, to dislike it or take its dislike back. */
     onYouTubeDislike: (videoId: String) -> Unit = {},
     dataStoreManager: DataStoreManager = koinInject<DataStoreManager>(),
+    sharedViewModel: SharedViewModel = koinInject(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
@@ -1516,6 +1520,8 @@ fun NowPlayingBottomSheet(
     var addToAPlaylist by remember { mutableStateOf(false) }
     var artist by remember { mutableStateOf(false) }
     var showLyricsProvider by remember { mutableStateOf(false) }
+    var showMusicVideo by remember { mutableStateOf(false) }
+    val playsVideo = sharedViewModel.nowPlayingScreenData.collectAsState().value.isVideo
     var tapAlongLines by remember { mutableStateOf<List<String>?>(null) }
     var block by remember { mutableStateOf(false) }
     var shareImage by remember { mutableStateOf(false) }
@@ -1665,6 +1671,15 @@ fun NowPlayingBottomSheet(
         )
     }
 
+    if (showMusicVideo) {
+        MusicVideoSheet(
+            songId = uiState.songUIState.videoId,
+            title = uiState.songUIState.title,
+            artist = uiState.songUIState.listArtists.joinToString(", ") { it.name },
+            onDismiss = { showMusicVideo = false },
+        )
+    }
+
     if (showLyricsProvider) {
         LyricsProviderSheet(
             videoId = uiState.songUIState.videoId,
@@ -1764,6 +1779,15 @@ fun NowPlayingBottomSheet(
                             text = Res.string.lyrics,
                         ) {
                             showLyricsProvider = true
+                        }
+                    }
+                    // Fork: which music video the song playing goes with. One that is a video has its own.
+                    if (changeMainLyricsProviderEnable && !uiState.songUIState.isLive && sharedViewModel.musicVideos.available && !playsVideo) {
+                        ActionButton(
+                            icon = SimpIcons.Movie,
+                            text = Res.string.music_video,
+                        ) {
+                            showMusicVideo = true
                         }
                     }
                     if (onRemoveFromCache != null) {

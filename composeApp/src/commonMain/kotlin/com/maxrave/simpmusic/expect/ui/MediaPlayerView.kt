@@ -17,6 +17,9 @@ expect fun MediaPlayerView(
     // Called once the video has drawn its first frame. Until then the view shows a black shutter,
     // so a caller with a picture to show meanwhile keeps it on top until this fires.
     onFirstFrame: () -> Unit = {},
+    // Draws the video as part of the page rather than on a surface of its own, so the page can fade, blur
+    // and copy it (VideoMirror). Android only so far.
+    drawnInWindow: Boolean = false,
 )
 
 @Composable
@@ -35,6 +38,11 @@ expect fun MediaPlayerViewWithSubtitle(
     // Fills the frame with the middle of the video, cutting the rest. Android only so far: the others
     // still show the whole video, so only ask for it there.
     cropToFill: Boolean = false,
+    // Small copies of the picture on screen (ARGB pixels, width, height) a couple of times a second, for
+    // colouring what is around it. Android only so far.
+    onFrame: ((pixels: IntArray, width: Int, height: Int) -> Unit)? = null,
+    // As for MediaPlayerView.
+    drawnInWindow: Boolean = false,
 )
 
 /**
