@@ -210,13 +210,13 @@ fun App(
 ) {
     val windowSize = currentWindowAdaptiveInfo().windowSizeClass
     val navController = rememberNavController()
-    // Fork: an Android window wide enough for the Windows layout, which is a tablet held sideways. The
+    // Fork: an Android or iPad window wide enough for the Windows layout, which is a tablet held sideways. The
     // capsule needs the width: below this a portrait tablet keeps the rail and the in-window player.
     // A phone's window is that wide too while the full-screen video lies sideways, and the app under it
     // must not turn into a tablet's for it.
     val isPhone = isPhoneScreen()
     val isTabletShell =
-        getPlatform() == Platform.Android && !isPhone && windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_EXPANDED_LOWER_BOUND)
+        getPlatform() != Platform.Desktop && !isPhone && windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_EXPANDED_LOWER_BOUND)
     val isDesktopShell = getPlatform() == Platform.Desktop || isTabletShell
     val latestIsDesktopShell by rememberUpdatedState(isDesktopShell)
 

@@ -129,6 +129,10 @@ struct SimpMusicApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
 
+    /// The window colour around the desktop-style layout on iPad, nil while the app runs edge to edge
+    /// (ShellWindowInsets.ios.kt).
+    @State private var shellColor: Color?
+
     init() {
         IosAppHooksKt.iosAppDidLaunch()
     }
@@ -136,7 +140,19 @@ struct SimpMusicApp: App {
     var body: some Scene {
         WindowGroup {
             ComposeRoot()
-                .ignoresSafeArea()
+                .ignoresSafeArea(.container, edges: shellColor == nil ? .all : [])
+                .ignoresSafeArea(.keyboard)
+                .background((shellColor ?? .clear).ignoresSafeArea())
+                .onReceive(NotificationCenter.default.publisher(for: Notification.Name("SimpMusicShellInsets"))) { note in
+                    guard let info = note.userInfo, info["enabled"] as? Bool == true,
+                          let red = info["red"] as? Double, let green = info["green"] as? Double,
+                          let blue = info["blue"] as? Double
+                    else {
+                        shellColor = nil
+                        return
+                    }
+                    shellColor = Color(red: red, green: green, blue: blue)
+                }
                 .onOpenURL { IosDeepLinksKt.handleIosUrl(url: $0.absoluteString) }
         }
         .onChange(of: scenePhase) { phase in

@@ -1682,6 +1682,8 @@ if (getPlatform() == Platform.Android) {
 
 - **Fork: the iPhone app is on the download site (2026-12-25)**: `scripts/build-ipa.sh --publish`, from a Mac, uploads platform `ios` (`/download/ios`), an unsigned IPA people sign with their own Apple ID. It builds with signing off, so no certificate or provisioning profile goes in, strips debug symbols (they carried this Mac's folder paths), and refuses to make the IPA if the app still names the user or a signing certificate. A plain Xcode build's app, re-signed ad hoc, is **not** safe to hand out: the old signature's leftovers kept the developer's email and team id. The page people visit is now `baotrq.pages.dev/nhacnheo/`, in the Personal-Portfolio repo (`shared/downloads.ts` + `public/nhacnheo/index.html`); `nhacnheo.pages.dev` still hosts the files and `latest.json`, which its `/go/nhacnheo/<platform>` links and the apps' updaters read.
 
+- **Fork: iPads held sideways get the Desktop layout (2026-12-27)**: `isTabletShell` in `App.kt` now covers iOS as well as Android (window 840dp wide or more, so an 11-inch iPad only in landscape). iOS takes the bars off above Compose too: `ShellWindowInsets.ios.kt` posts `SimpMusicShellInsets`, and `SimpMusicApp.swift` keeps the Compose view inside the safe area and paints the strips in the window colour. Seen on an iPad Pro 11-inch M2: Home only; the player panel, full-size page and video have not been tried.
+
 ## 🔄 CLAUDE.md Auto-Update Rule (MANDATORY)
 
 After completing any of the following types of changes, the AI agent **MUST** update this CLAUDE.md file:
