@@ -7,6 +7,10 @@ import com.maxrave.domain.data.player.AppOnScreen
 import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.utils.TelemetrySink
 import com.maxrave.data.io.migrateIosStorage
+import com.maxrave.logger.Logger
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import com.maxrave.simpmusic.background.IosBackgroundWork
 import org.koin.mp.KoinPlatform
 import platform.WebKit.WKNavigationDelegateProtocol
@@ -47,6 +51,33 @@ fun iosHandleBackgroundSessionEvents(
     identifier: String,
     completion: () -> Unit,
 ) = handleBackgroundDownloadEvents(identifier, completion)
+
+/** From the app delegate, before anything starts Koin, where the widget feed begins. */
+fun iosSetWidgetBridge(bridge: com.maxrave.simpmusic.widget.WidgetBridge) =
+    com.maxrave.simpmusic.widget.installWidgetBridge(bridge)
+
+/**
+ * A widget button or the Control Center toggle, from the intent's perform() in the app's process. iOS may
+ * have launched the app in the background just for this, with no UI, so the app is set up first.
+ * [completion] runs when the command has taken effect.
+ */
+fun iosWidgetCommand(
+    name: String,
+    completion: () -> Unit,
+) {
+    MainScope().launch {
+        try {
+            initializeIosApp()
+            com.maxrave.simpmusic.widget.IosWidgets.command(name)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w("Widget", "Command $name failed: ${e.message}")
+        } finally {
+            completion()
+        }
+    }
+}
 
 /** From the app delegate once GoogleCast's context exists. */
 fun iosSetCastBridge(bridge: com.maxrave.simpmusic.cast.CastBridge) = com.maxrave.simpmusic.cast.installCastBridge(bridge)

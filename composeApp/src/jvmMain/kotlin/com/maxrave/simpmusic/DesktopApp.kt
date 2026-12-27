@@ -40,6 +40,8 @@ import com.maxrave.domain.repository.LibrarySyncHostRepository
 import com.maxrave.data.io.getHomeFolderPath
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
+import com.maxrave.simpmusic.widget.MacWidgets
+import com.maxrave.simpmusic.widget.WidgetFeed
 import com.maxrave.simpmusic.expect.ui.LibrarySyncLoginPrompt
 import com.maxrave.simpmusic.expect.DesktopFullscreen
 import com.maxrave.simpmusic.ui.component.MacAppearance
@@ -351,6 +353,9 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
 
     val sharedViewModel = getKoin().get<SharedViewModel>()
 
+    // The Mac widgets; nothing on other systems or in a dev run.
+    MacWidgets.start()
+
     // Connect deep link handler to SharedViewModel
     DesktopDeepLinkHandler.listener = { intent ->
         sharedViewModel.setIntent(intent)
@@ -604,6 +609,8 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                             // so a square holder over a wide banner leaves the banner zoomed after the fade.
                             .preferEndFirstIntrinsicSize(true)
                             .build()
+                    // The widgets read covers from this loader's disk cache.
+                    WidgetFeed.imageLoader = imageLoader
                     imageLoader
                 }
                 App(

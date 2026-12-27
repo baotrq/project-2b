@@ -4,6 +4,7 @@ import com.maxrave.simpmusic.MetricsBridge
 import com.maxrave.simpmusic.SecureDnsBridge
 import com.maxrave.simpmusic.WebViewLinkBridge
 import com.maxrave.simpmusic.cast.CastBridge
+import com.maxrave.simpmusic.widget.WidgetBridge
 
 fun iosAppDidLaunch() = com.maxrave.simpmusic.iosAppDidLaunch()
 
@@ -23,6 +24,13 @@ fun iosSetMetricsBridge(bridge: MetricsBridge) = com.maxrave.simpmusic.iosSetMet
 fun iosSetWebViewLinkBridge(bridge: WebViewLinkBridge) = com.maxrave.simpmusic.iosSetWebViewLinkBridge(bridge)
 
 fun iosSetSecureDnsBridge(bridge: SecureDnsBridge) = com.maxrave.simpmusic.iosSetSecureDnsBridge(bridge)
+
+fun iosSetWidgetBridge(bridge: WidgetBridge) = com.maxrave.simpmusic.iosSetWidgetBridge(bridge)
+
+fun iosWidgetCommand(
+    name: String,
+    completion: () -> Unit,
+) = com.maxrave.simpmusic.iosWidgetCommand(name, completion)
 
 fun iosSupportedOrientations(): ULong = com.maxrave.simpmusic.expect.iosSupportedOrientations()
 

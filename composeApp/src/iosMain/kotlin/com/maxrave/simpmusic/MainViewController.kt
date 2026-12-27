@@ -66,10 +66,12 @@ import simpmusic.composeapp.generated.resources.time_out_check_internet_connecti
 import org.koin.core.context.loadKoinModules
 import platform.UIKit.UIDevice
 import com.maxrave.simpmusic.utils.SmallerArtworkInterceptor
+import com.maxrave.simpmusic.widget.IosWidgets
+import com.maxrave.simpmusic.widget.WidgetFeed
 
 private var initialized = false
 
-private fun initializeIosApp() {
+internal fun initializeIosApp() {
     if (initialized) return
     // Already done by iosAppDidLaunch on a normal launch; it runs once per process, so this is free.
     com.maxrave.data.io.migrateIosStorage()
@@ -119,6 +121,7 @@ private fun startIosKoin() {
     VersionManager.initialize()
     // Sign-ins and the AI key, through the same private server.
     SettingsSync.start()
+    IosWidgets.start()
 }
 
 // The handler's toasts, worded as on Android and Desktop. The handler calls from its own threads and
@@ -166,6 +169,8 @@ fun restartIosApp(beforeStart: () -> Unit = {}) {
 
 private suspend fun rebuildApp(beforeStart: () -> Unit) {
     val koin = getKoin()
+    // Its collectors and database reads hold the graph about to be replaced.
+    IosWidgets.stop()
     runCatching { koin.get<MediaPlayerHandler>().release() }.onFailure { Logger.e("Restart", "handler release", it) }
     runCatching { koin.get<MediaPlayerInterface>().release() }.onFailure { Logger.e("Restart", "player release", it) }
     closeIosDataStores()
@@ -206,6 +211,8 @@ fun MainViewController(): platform.UIKit.UIViewController {
                 ).crossfade(true)
                 .preferEndFirstIntrinsicSize(true)
                 .build()
+        // The widgets read covers from this loader's disk cache.
+        WidgetFeed.imageLoader = imageLoader
         imageLoader
     }
         val restart = pendingRestart

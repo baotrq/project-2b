@@ -32,9 +32,12 @@ rm -rf "$out/Payload" "$ipa"
 mkdir -p "$out/Payload"
 app="$out/Payload/SimpMusic.app"
 ditto "$source_app" "$app"
-rm -rf "$app/embedded.mobileprovision" "$app/_CodeSignature" "$app"/Frameworks/*.framework/_CodeSignature
+extension="$app/PlugIns/SimpMusicWidgets.appex"
+[[ -d "$extension" ]] || { echo "No widget extension in the app" >&2; exit 1; }
+rm -rf "$app/embedded.mobileprovision" "$app/_CodeSignature" "$app"/Frameworks/*.framework/_CodeSignature \
+  "$extension/embedded.mobileprovision" "$extension/_CodeSignature"
 
-for binary in "$app/SimpMusic" "$app"/Frameworks/*.framework; do
+for binary in "$app/SimpMusic" "$app"/Frameworks/*.framework "$extension/SimpMusicWidgets"; do
   [[ -d "$binary" ]] && binary="$binary/$(basename "$binary" .framework)"
   codesign --remove-signature "$binary" 2>/dev/null || true
   xcrun strip -S -x "$binary" 2>/dev/null
@@ -43,7 +46,9 @@ done
 printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
   '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
   '<plist version="1.0"><dict/></plist>' > "$out/empty.entitlements"
+# Inner code first. The extension takes the same empty entitlements as the app: no capability anywhere.
 for framework in "$app"/Frameworks/*.framework; do codesign --force --sign - "$framework"; done
+codesign --force --sign - --entitlements "$out/empty.entitlements" "$extension"
 codesign --force --sign - --entitlements "$out/empty.entitlements" "$app"
 codesign --verify --deep --strict "$app"
 

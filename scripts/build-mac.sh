@@ -93,6 +93,12 @@ for arch in "${archs[@]}"; do
   app=$(find "$OUT/$arch" -maxdepth 2 -type d -name '*.app' | head -1)
   [[ -d "$app" ]] || { echo "No .app inside $zip" >&2; exit 1; }
 
+  echo "==> mac.$arch: adding the widgets"
+  MAC_SIGN_IDENTITY="$IDENTITY" scripts/embed-mac-widgets.sh "$app"
+  # Apple has to see the app as it will ship, so the zip is made again.
+  zip="$OUT/$arch/$(basename "$zip")"
+  ditto -c -k --keepParent "$app" "$zip"
+
   echo "==> mac.$arch: notarizing the app"
   notarize "$zip"
   xcrun stapler staple "$app"

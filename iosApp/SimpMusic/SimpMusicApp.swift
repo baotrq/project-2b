@@ -14,6 +14,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         GoogleCastBridge.setUp()
         IosAppHooksKt.iosSetMetricsBridge(bridge: SentryMetricsBridge())
         IosAppHooksKt.iosSetWebViewLinkBridge(bridge: InAppWebViewLinkBridge())
+        // A widget button can launch the app in the background with no scene, so this is set up here.
+        IosAppHooksKt.iosSetWidgetBridge(bridge: SwiftWidgetBridge())
+        WidgetFileServer.shared.ensureRunning()
         return true
     }
 
@@ -156,7 +159,11 @@ struct SimpMusicApp: App {
                 .onOpenURL { IosDeepLinksKt.handleIosUrl(url: $0.absoluteString) }
         }
         .onChange(of: scenePhase) { phase in
-            if phase == .active { IosAppHooksKt.iosAppDidBecomeActive() }
+            if phase == .active {
+                // Its socket may have been taken while the app was suspended.
+                WidgetFileServer.shared.ensureRunning()
+                IosAppHooksKt.iosAppDidBecomeActive()
+            }
             if phase == .background { IosAppHooksKt.iosAppDidEnterBackground() }
         }
     }

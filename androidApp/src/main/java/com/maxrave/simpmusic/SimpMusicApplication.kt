@@ -57,6 +57,7 @@ import org.simpmusic.discord.configDiscord
 import org.simpmusic.lastfm.configLastfm
 import java.io.File
 import java.lang.reflect.Field
+import com.maxrave.simpmusic.ui.widget.NowPlayingWidgets
 import com.maxrave.simpmusic.utils.SmallerArtworkInterceptor
 
 class SimpMusicApplication :
@@ -131,6 +132,9 @@ class SimpMusicApplication :
         // because Play services starts WearBridgeService right after the Application when a watch
         // message wakes a dead process.
         WearPhoneLink.start(this)
+
+        // The album cover and now playing widgets; does no work while none is placed.
+        NowPlayingWidgets.start(this)
 
         // Library sync (#2663): LAN rounds with the paired computer.
         val librarySyncScheduler = LibrarySyncScheduler(this, get<LibrarySyncPhoneRepository>())

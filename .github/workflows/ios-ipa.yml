@@ -139,6 +139,10 @@ jobs:
             [ -d "$fw" ] || continue
             codesign --force --sign - "$fw"
           done
+          for extension in "$signed"/PlugIns/*.appex; do
+            [ -d "$extension" ] || continue
+            codesign --force --sign - --entitlements build/ios/empty.entitlements "$extension"
+          done
           codesign --force --sign - --entitlements build/ios/empty.entitlements "$signed"
           codesign --verify --deep --strict "$signed"
           (cd build/ios && zip -qry "../../dist/$name" Payload)

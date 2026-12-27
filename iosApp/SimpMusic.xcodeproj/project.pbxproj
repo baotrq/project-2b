@@ -13,7 +13,47 @@
 		000000000000000000000019 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000018 /* Sentry */; };
 		000000000000000000000032 /* CastBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000033 /* CastBridge.swift */; };
 		000000000000000000000034 /* GoogleCastStatic in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000035 /* GoogleCastStatic */; };
+		000000000000000000000050 /* WidgetModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000041 /* WidgetModel.swift */; };
+		000000000000000000000051 /* WidgetPorts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000042 /* WidgetPorts.swift */; };
+		000000000000000000000052 /* WidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000043 /* WidgetIntents.swift */; };
+		000000000000000000000053 /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000044 /* WidgetStore.swift */; };
+		000000000000000000000054 /* CoverImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000045 /* CoverImages.swift */; };
+		000000000000000000000056 /* WidgetProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000047 /* WidgetProvider.swift */; };
+		000000000000000000000057 /* PlayerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000048 /* PlayerViews.swift */; };
+		000000000000000000000058 /* LibraryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000049 /* LibraryViews.swift */; };
+		000000000000000000000059 /* LockScreenViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004A /* LockScreenViews.swift */; };
+		00000000000000000000005A /* Widgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004B /* Widgets.swift */; };
+		00000000000000000000005B /* WidgetModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000041 /* WidgetModel.swift */; };
+		00000000000000000000005C /* WidgetPorts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000042 /* WidgetPorts.swift */; };
+		00000000000000000000005D /* WidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000043 /* WidgetIntents.swift */; };
+		00000000000000000000005E /* WidgetSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004C /* WidgetSupport.swift */; };
+		00000000000000000000005F /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004D /* Localizable.xcstrings */; };
+		000000000000000000000060 /* SimpMusicWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004F /* SimpMusicWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		000000000000000000000069 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 000000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 000000000000000000000063;
+			remoteInfo = SimpMusicWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		000000000000000000000068 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				000000000000000000000060 /* SimpMusicWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		000000000000000000000006 /* SimpMusic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = SimpMusic.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -21,6 +61,20 @@
 		000000000000000000000009 /* ComposeApp.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ComposeApp.framework; path = "../iosFramework/build/bin/$(KOTLIN_TARGET)/$(KOTLIN_FRAMEWORK_VARIANT)/ComposeApp.framework"; sourceTree = SOURCE_ROOT; };
 		000000000000000000000016 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		000000000000000000000033 /* CastBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastBridge.swift; sourceTree = "<group>"; };
+		000000000000000000000041 /* WidgetModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetModel.swift; sourceTree = "<group>"; };
+		000000000000000000000042 /* WidgetPorts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPorts.swift; sourceTree = "<group>"; };
+		000000000000000000000043 /* WidgetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetIntents.swift; sourceTree = "<group>"; };
+		000000000000000000000044 /* WidgetStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStore.swift; sourceTree = "<group>"; };
+		000000000000000000000045 /* CoverImages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverImages.swift; sourceTree = "<group>"; };
+		000000000000000000000047 /* WidgetProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetProvider.swift; sourceTree = "<group>"; };
+		000000000000000000000048 /* PlayerViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerViews.swift; sourceTree = "<group>"; };
+		000000000000000000000049 /* LibraryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViews.swift; sourceTree = "<group>"; };
+		00000000000000000000004A /* LockScreenViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenViews.swift; sourceTree = "<group>"; };
+		00000000000000000000004B /* Widgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widgets.swift; sourceTree = "<group>"; };
+		00000000000000000000004C /* WidgetSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSupport.swift; sourceTree = "<group>"; };
+		00000000000000000000004D /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		00000000000000000000004E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		00000000000000000000004F /* SimpMusicWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SimpMusicWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -34,6 +88,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		000000000000000000000065 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -41,6 +102,8 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000003 /* SimpMusic */,
+				000000000000000000000062 /* SimpMusicWidgets */,
+				000000000000000000000061 /* Shared */,
 				000000000000000000000009 /* ComposeApp.framework */,
 				000000000000000000000004 /* Products */,
 			);
@@ -51,6 +114,7 @@
 			children = (
 				000000000000000000000007 /* SimpMusicApp.swift */,
 				000000000000000000000033 /* CastBridge.swift */,
+				00000000000000000000004C /* WidgetSupport.swift */,
 				000000000000000000000016 /* Assets.xcassets */,
 			);
 			path = SimpMusic;
@@ -60,9 +124,37 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000006 /* SimpMusic.app */,
+				00000000000000000000004F /* SimpMusicWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
+		};
+		000000000000000000000062 /* SimpMusicWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000004E /* Info.plist */,
+			);
+			path = SimpMusicWidgets;
+			sourceTree = "<group>";
+		};
+		000000000000000000000061 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000041 /* WidgetModel.swift */,
+				000000000000000000000042 /* WidgetPorts.swift */,
+				000000000000000000000043 /* WidgetIntents.swift */,
+				000000000000000000000044 /* WidgetStore.swift */,
+				000000000000000000000045 /* CoverImages.swift */,
+				000000000000000000000047 /* WidgetProvider.swift */,
+				000000000000000000000048 /* PlayerViews.swift */,
+				000000000000000000000049 /* LibraryViews.swift */,
+				00000000000000000000004A /* LockScreenViews.swift */,
+				00000000000000000000004B /* Widgets.swift */,
+				00000000000000000000004D /* Localizable.xcstrings */,
+			);
+			name = Shared;
+			path = ../appleWidgets/Shared;
+			sourceTree = SOURCE_ROOT;
 		};
 /* End PBXGroup section */
 
@@ -75,12 +167,14 @@
 				00000000000000000000000B /* Sources */,
 				00000000000000000000000C /* Frameworks */,
 				00000000000000000000000D /* Resources */,
+				000000000000000000000068 /* Embed Foundation Extensions */,
 				00000000000000000000000F /* Copy Compose resources */,
 				000000000000000000000037 /* Set version from catalog */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				00000000000000000000006A /* PBXTargetDependency */,
 			);
 			name = SimpMusic;
 			packageProductDependencies = (
@@ -90,6 +184,24 @@
 			productName = SimpMusic;
 			productReference = 000000000000000000000006 /* SimpMusic.app */;
 			productType = "com.apple.product-type.application";
+		};
+		000000000000000000000063 /* SimpMusicWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 00000000000000000000006B /* Build configuration list for PBXNativeTarget "SimpMusicWidgets" */;
+			buildPhases = (
+				000000000000000000000064 /* Sources */,
+				000000000000000000000065 /* Frameworks */,
+				000000000000000000000066 /* Resources */,
+				000000000000000000000067 /* Set version from catalog */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SimpMusicWidgets;
+			productName = SimpMusicWidgets;
+			productReference = 00000000000000000000004F /* SimpMusicWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -106,6 +218,7 @@
 			knownRegions = (
 				en,
 				Base,
+				vi,
 			);
 			mainGroup = 000000000000000000000002;
 			packageReferences = (
@@ -117,6 +230,7 @@
 			projectRoot = "";
 			targets = (
 				000000000000000000000005 /* SimpMusic */,
+				000000000000000000000063 /* SimpMusicWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -127,6 +241,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				000000000000000000000017 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000066 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				00000000000000000000005F /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -179,6 +301,22 @@
 			shellPath = /bin/sh;
 			shellScript = "set -eu\n# The version lives in gradle/libs.versions.toml, as it does for Android and Desktop.\nplist=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\ncatalog=\"$SRCROOT/../gradle/libs.versions.toml\"\nname=$(sed -n 's/^version-name *= *\"\\(.*\\)\"/\\1/p' \"$catalog\")\ncode=$(sed -n 's/^version-code *= *\"\\(.*\\)\"/\\1/p' \"$catalog\")\ntest -n \"$name\" && test -n \"$code\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleShortVersionString $name\" -c \"Set :CFBundleVersion $code\" \"$plist\"\n";
 		};
+		000000000000000000000067 /* Set version from catalog */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Set version from catalog";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\n# The version lives in gradle/libs.versions.toml, as it does for Android and Desktop.\nplist=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\ncatalog=\"$SRCROOT/../gradle/libs.versions.toml\"\nname=$(sed -n 's/^version-name *= *\"\\(.*\\)\"/\\1/p' \"$catalog\")\ncode=$(sed -n 's/^version-code *= *\"\\(.*\\)\"/\\1/p' \"$catalog\")\ntest -n \"$name\" && test -n \"$code\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleShortVersionString $name\" -c \"Set :CFBundleVersion $code\" \"$plist\"\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -188,10 +326,39 @@
 			files = (
 				000000000000000000000008 /* SimpMusicApp.swift in Sources */,
 				000000000000000000000032 /* CastBridge.swift in Sources */,
+				00000000000000000000005B /* WidgetModel.swift in Sources */,
+				00000000000000000000005C /* WidgetPorts.swift in Sources */,
+				00000000000000000000005D /* WidgetIntents.swift in Sources */,
+				00000000000000000000005E /* WidgetSupport.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000064 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000050 /* WidgetModel.swift in Sources */,
+				000000000000000000000051 /* WidgetPorts.swift in Sources */,
+				000000000000000000000052 /* WidgetIntents.swift in Sources */,
+				000000000000000000000053 /* WidgetStore.swift in Sources */,
+				000000000000000000000054 /* CoverImages.swift in Sources */,
+				000000000000000000000056 /* WidgetProvider.swift in Sources */,
+				000000000000000000000057 /* PlayerViews.swift in Sources */,
+				000000000000000000000058 /* LibraryViews.swift in Sources */,
+				000000000000000000000059 /* LockScreenViews.swift in Sources */,
+				00000000000000000000005A /* Widgets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		00000000000000000000006A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 000000000000000000000063 /* SimpMusicWidgets */;
+			targetProxy = 000000000000000000000069 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		000000000000000000000012 /* Debug */ = {
@@ -294,6 +461,60 @@
 			};
 			name = Release;
 		};
+		00000000000000000000006C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				DEVELOPMENT_TEAM = 68L3Z3XBXQ;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = SimpMusicWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.baotrq.simpmusic.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG WIDGET_EXTENSION";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		00000000000000000000006D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 68L3Z3XBXQ;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = SimpMusicWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.baotrq.simpmusic.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "WIDGET_EXTENSION";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -311,6 +532,15 @@
 			buildConfigurations = (
 				000000000000000000000014 /* Debug */,
 				000000000000000000000015 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		00000000000000000000006B /* Build configuration list for PBXNativeTarget "SimpMusicWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				00000000000000000000006C /* Debug */,
+				00000000000000000000006D /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

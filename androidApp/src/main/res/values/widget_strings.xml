@@ -6,8 +6,16 @@
   Settings tile's label is the same case: the manifest names it, and the tile editor shows it.
 -->
 <resources>
-    <string name="widget_turntable_label">Turntable</string>
-    <string name="widget_turntable_description">Album art with play and skip</string>
+    <string name="widget_turntable_label">Album cover</string>
+    <string name="widget_turntable_description">The whole cover with play and skip</string>
+    <string name="widget_now_playing_label">Now playing</string>
+    <string name="widget_now_playing_description">Cover, title and controls</string>
+    <string name="widget_empty_title">Nhạc Nhẽo</string>
+    <string name="widget_empty_hint">Open the app and pick a song</string>
+    <string name="widget_previous">Previous</string>
+    <string name="widget_next">Next</string>
+    <string name="widget_play">Play</string>
+    <string name="widget_pause">Pause</string>
     <string name="widget_playlists_label">Playlists</string>
     <string name="widget_playlists_description">Now playing with controls, over your recently added</string>
     <string name="widget_insights_label">Listening insights</string>
