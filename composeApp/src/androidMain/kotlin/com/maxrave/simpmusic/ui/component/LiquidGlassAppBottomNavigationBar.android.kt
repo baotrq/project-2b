@@ -52,12 +52,16 @@ import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.MixForYouDestination
 import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
+import com.maxrave.simpmusic.ui.navigation.openTab
 import com.maxrave.simpmusic.ui.screen.MiniPlayer
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import kotlin.reflect.KClass
 
 private const val TAG = "LiquidGlassAppBottomNavigationBar"
+
+// Every tab, Mix for you included even while its button is hidden: it can still be on the back stack.
+private val tabDestinations = listOf(HomeDestination, MixForYouDestination, LibraryDestination, SearchDestination)
 
 // How long the bar takes to morph between the tab bar and the collapsed pill.
 private const val BAR_MORPH_MS = 300
@@ -173,10 +177,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
         }
     }
 
-    // Fork: tabs stack on each other instead of resetting to Home, so the back swipe retraces the
-    // tabs the user visited (Library -> Search -> back -> Library). A tab already on the stack is
-    // popped back to rather than pushed again, so each tab appears once; the screens popped off are
-    // saved, and re-entering their tab restores them, as the old popUpTo(start) + saveState did.
+    // Fork: tabs stack on each other instead of resetting to Home (see openTab).
     fun selectTab(index: Int) {
         val screen = bottomNavScreens.find { it.ordinal == index } ?: return
         selectedIndex = index
@@ -185,11 +186,8 @@ actual fun LiquidGlassAppBottomNavigationBar(
             } == true
         ) {
             reloadDestinationIfNeeded(screen.destination::class)
-        } else if (!navController.popBackStack(screen.destination, inclusive = false, saveState = true)) {
-            navController.navigate(screen.destination) {
-                launchSingleTop = true
-                restoreState = true
-            }
+        } else {
+            navController.openTab(screen.destination, tabDestinations)
         }
     }
 
